@@ -29,74 +29,82 @@ struct AlbumDetailView: View {
             Theme.background.ignoresSafeArea()
 
             if let album {
-                AlbumDetailArtworkBackground(
-                    album: album,
-                    topInset: topInset,
-                    pullDistance: pullDistance
-                )
+                ZStack(alignment: .top) {
+                    Theme.background.ignoresSafeArea()
+
+                    // Pinned artwork is strictly clipped to the hero region so it can
+                    // never peek out below short albums when the content scrolls up.
+                    AlbumDetailArtworkBackground(
+                        album: album,
+                        topInset: topInset,
+                        pullDistance: pullDistance
+                    )
                     .frame(height: 448 + topInset)
-                    .ignoresSafeArea(edges: .top)
+                    .clipped()
+                    .frame(maxWidth: .infinity, alignment: .top)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        albumHero(album)
-                            .frame(height: 448 + topInset)
-
+                    ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            PlayShuffleRow(
-                                onPlay: { player.playAll(album.songs) },
-                                onShuffle: { player.playAll(album.songs, shuffled: true) }
-                            )
-                            .padding(.top, 18)
+                            albumHero(album)
+                                .frame(height: 448 + topInset)
 
-                            SongList(
-                                songs: album.songs,
-                                showsAppleMusicBadge: false,
-                                showsTrackNumber: true,
-                                playlistID: nil
-                            ) { song in
-                                player.play(song, from: album.songs)
+                            VStack(alignment: .leading, spacing: 0) {
+                                PlayShuffleRow(
+                                    onPlay: { player.playAll(album.songs) },
+                                    onShuffle: { player.playAll(album.songs, shuffled: true) }
+                                )
+                                .padding(.top, 18)
+
+                                SongList(
+                                    songs: album.songs,
+                                    showsAppleMusicBadge: false,
+                                    showsTrackNumber: true,
+                                    playlistID: nil
+                                ) { song in
+                                    player.play(song, from: album.songs)
+                                }
+                                .padding(.top, 14)
+
+                                footer(album)
                             }
-                            .padding(.top, 14)
-
-                            footer(album)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.background)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.background)
                     }
+                    .scrollIndicators(.hidden)
+                    .floatingBarInset()
+                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.contentOffset.y + geometry.contentInsets.top
+                    } action: { _, offset in
+                        let collapsed = offset > 250
+                        if collapsed != showsCompactTitle {
+                            showsCompactTitle = collapsed
+                        }
+                        let distance = max(0, -offset)
+                        if abs(distance - pullDistance) > 0.5 {
+                            pullDistance = distance
+                        }
+                    }
+
+                    ScreenTopBar(
+                        onBack: { router.pop() },
+                        title: album.title,
+                        showsCompactTitle: showsCompactTitle
+                    ) {
+                        CapsuleActionBar {
+                            Menu {
+                                albumMenu(album)
+                            } label: {
+                                BarIconLabel(systemName: "ellipsis")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Album options")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, topInset)
                 }
                 .ignoresSafeArea(edges: .top)
-                .scrollIndicators(.hidden)
-                .floatingBarInset()
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
-                } action: { _, offset in
-                    let collapsed = offset > 250
-                    if collapsed != showsCompactTitle {
-                        showsCompactTitle = collapsed
-                    }
-                    let distance = max(0, -offset)
-                    if abs(distance - pullDistance) > 0.5 {
-                        pullDistance = distance
-                    }
-                }
-
-                ScreenTopBar(
-                    onBack: { router.pop() },
-                    title: album.title,
-                    showsCompactTitle: showsCompactTitle
-                ) {
-                    CapsuleActionBar {
-                        Menu {
-                            albumMenu(album)
-                        } label: {
-                            BarIconLabel(systemName: "ellipsis")
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Album options")
-                    }
-                }
-                .frame(maxWidth: .infinity)
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
