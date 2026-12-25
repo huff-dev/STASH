@@ -265,25 +265,34 @@ private struct TapOnlyButtonBody: View {
 
 // MARK: - Scroll bounce
 
+private typealias ScrollViewDidMoveToWindowIMP = @convention(c) (AnyObject, Selector) -> Void
+
+private let stashScrollViewDidMoveToWindow: ScrollViewDidMoveToWindowIMP = { object, selector in
+    guard let scrollView = object as? UIScrollView else { return }
+    if let superclass = class_getSuperclass(UIScrollView.self),
+       let superImplementation = class_getMethodImplementation(superclass, selector) {
+        unsafeBitCast(superImplementation, to: ScrollViewDidMoveToWindowIMP.self)(object, selector)
+    }
+    scrollView.bounces = false
+    scrollView.alwaysBounceVertical = false
+    scrollView.alwaysBounceHorizontal = false
+}
+
 extension UIScrollView {
-    private static let installBounceSwizzle: Void = {
-        guard
-            let original = class_getInstanceMethod(UIScrollView.self, #selector(didMoveToWindow)),
-            let replacement = class_getInstanceMethod(UIScrollView.self, #selector(stash_didMoveToWindow))
-        else { return }
-        method_exchangeImplementations(original, replacement)
+    private static let installBounceOverride: Void = {
+        let selector = #selector(UIView.didMoveToWindow)
+        guard let superMethod = class_getInstanceMethod(UIView.self, selector) else { return }
+        class_replaceMethod(
+            UIScrollView.self,
+            selector,
+            unsafeBitCast(stashScrollViewDidMoveToWindow, to: IMP.self),
+            method_getTypeEncoding(superMethod)
+        )
     }()
 
     /// Stops every scroll view in the app from rubber-banding or showing a
     /// pull-down refresh motion at the top of a page.
     static func disableBounceGlobally() {
-        _ = installBounceSwizzle
-    }
-
-    @objc private func stash_didMoveToWindow() {
-        stash_didMoveToWindow()
-        bounces = false
-        alwaysBounceVertical = false
-        alwaysBounceHorizontal = false
+        _ = installBounceOverride
     }
 }
