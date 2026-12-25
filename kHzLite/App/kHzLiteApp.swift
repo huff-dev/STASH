@@ -1,10 +1,15 @@
 import SwiftUI
+import UIKit
 
 @main
 struct kHzLiteApp: App {
     @State private var player = PlayerEngine()
     @State private var library = LibraryStore()
     @State private var router = AppRouter()
+
+    init() {
+        UIScrollView.disableBounceGlobally()
+    }
 
     var body: some Scene {
         WindowGroup {

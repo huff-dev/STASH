@@ -262,3 +262,28 @@ private struct TapOnlyButtonBody: View {
             .accessibilityAddTraits(.isButton)
     }
 }
+
+// MARK: - Scroll bounce
+
+extension UIScrollView {
+    private static let installBounceSwizzle: Void = {
+        guard
+            let original = class_getInstanceMethod(UIScrollView.self, #selector(didMoveToWindow)),
+            let replacement = class_getInstanceMethod(UIScrollView.self, #selector(stash_didMoveToWindow))
+        else { return }
+        method_exchangeImplementations(original, replacement)
+    }()
+
+    /// Stops every scroll view in the app from rubber-banding or showing a
+    /// pull-down refresh motion at the top of a page.
+    static func disableBounceGlobally() {
+        _ = installBounceSwizzle
+    }
+
+    @objc private func stash_didMoveToWindow() {
+        stash_didMoveToWindow()
+        bounces = false
+        alwaysBounceVertical = false
+        alwaysBounceHorizontal = false
+    }
+}
