@@ -271,7 +271,7 @@ struct SongRow: View {
         Text(trackNumber > 0 ? "\(trackNumber)" : "")
             .font(Theme.font(16, weight: .semibold).monospacedDigit())
             .foregroundStyle(isActive ? Theme.accent : Theme.secondaryText)
-            .frame(width: 46, height: 46)
+            .frame(width: 28, height: 46)
             .contentShape(Rectangle())
     }
 
