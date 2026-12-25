@@ -1,0 +1,551 @@
+import MediaPlayer
+import SwiftUI
+
+// MARK: - Explicit badge
+
+/// Small "E" badge for explicit tracks.
+struct ExplicitBadge: View {
+    var lightOnDark: Bool = false
+
+    var body: some View {
+        Text("E")
+            .font(Theme.font(9, weight: .heavy))
+            .foregroundStyle(lightOnDark ? Color.white.opacity(0.82) : Theme.secondaryText)
+            .frame(width: 13, height: 13)
+            .background {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(lightOnDark ? Color.white.opacity(0.18) : Color.primary.opacity(0.12))
+            }
+            .accessibilityLabel("Explicit")
+    }
+}
+
+// MARK: - Equalizer indicator
+
+struct EqualizerBars: View {
+    @State private var isAnimating = false
+
+    private let activeHeights: [CGFloat] = [14, 9, 16]
+    private let idleHeights: [CGFloat] = [7, 14, 9]
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: 3, height: isAnimating ? activeHeights[index] : idleHeights[index])
+                    .animation(
+                        .easeInOut(duration: 0.42 + Double(index) * 0.11).repeatForever(autoreverses: true),
+                        value: isAnimating
+                    )
+            }
+        }
+        .frame(width: 16, height: 18, alignment: .bottom)
+        .onAppear { isAnimating = true }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Media cards
+
+/// Reusable artwork + title + optional subtitle tile for albums and playlists.
+struct MediaCard: View {
+    let artworkItem: MPMediaItem?
+    let title: String
+    var subtitle: String? = nil
+    var cornerRadius: CGFloat = 14
+    var showsAppleMusicBadge: Bool = false
+    var showsStashBadge: Bool = false
+    var localArtworkData: Data? = nil
+    var localID: UInt64 = 0
+    var localArtworkURL: URL? = nil
+    var isExplicit: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ArtworkView(
+                item: artworkItem,
+                cornerRadius: cornerRadius,
+                pixelSize: 420,
+                localArtworkData: localArtworkData,
+                localID: localID,
+                localArtworkURL: localArtworkURL
+            )
+                .overlay(alignment: .topTrailing) {
+                    if showsAppleMusicBadge {
+                        AppleMusicBadge()
+                            .padding(6)
+                    } else if showsStashBadge {
+                        StashFolderBadge(showsAppIcon: true)
+                            .padding(6)
+                    }
+                }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(title)
+                        .font(Theme.font(16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if isExplicit {
+                        ExplicitBadge()
+                    }
+                }
+                .frame(height: 20, alignment: .leading)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(Theme.font(15, weight: .regular))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                        .frame(height: 18, alignment: .leading)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct AlbumCard: View {
+    let album: Album
+    var showsAppleMusicBadge: Bool = false
+
+    var body: some View {
+        MediaCard(
+            artworkItem: album.artworkItem,
+            title: album.title,
+            subtitle: album.artistName,
+            showsAppleMusicBadge: showsAppleMusicBadge && album.source == .appleMusic,
+            showsStashBadge: showsAppleMusicBadge && album.source == .folder,
+            localArtworkData: album.artworkData,
+            localID: album.id,
+            localArtworkURL: album.artworkFileURL,
+            isExplicit: album.isExplicit
+        )
+    }
+}
+
+/// Compact Apple Music wordmark badge displayed on album artwork.
+struct AppleMusicBadge: View {
+    var body: some View {
+        Image("AppleMusicLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(height: 10)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.white.opacity(0.94))
+                    .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Black Stash source label used on folder albums and Now Playing.
+struct StashFolderBadge: View {
+    var showsAppIcon: Bool = false
+
+    var body: some View {
+        Group {
+            if showsAppIcon {
+                Image("LaunchIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 15, height: 15)
+                    .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+                    .padding(.horizontal, 5)
+            } else {
+                Image("Logo")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 10)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+            }
+        }
+            .frame(height: 20)
+            .background {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.black.opacity(0.92))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Minimal Apple logo badge used for songs (no wordmark or pill background).
+struct AppleMusicSongBadge: View {
+    var body: some View {
+        Image(systemName: "apple.logo")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 17, height: 17)
+            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// App icon marker placed at the top-right of artwork for app-folder songs.
+struct StashFolderSongBadge: View {
+    var body: some View {
+        Image("LaunchIcon")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 17, height: 17)
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Song row
+
+struct SongRow: View {
+    let song: Song
+    let isActive: Bool
+    let isPlaying: Bool
+    let isFavorite: Bool
+    let showsAppleMusicBadge: Bool
+    let showsTrackNumber: Bool
+    let trackNumber: Int
+    let customPlaylists: [Playlist]
+    let onAddToPlaylist: (Playlist) -> Void
+    let onNewPlaylistWithSong: () -> Void
+    let onRemoveFromPlaylist: (() -> Void)?
+    let onPlay: () -> Void
+    let onPlayNext: () -> Void
+    let onAddToQueue: () -> Void
+    let onToggleFavorite: () -> Void
+    let onGoToAlbum: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: onPlay) {
+                HStack(spacing: 12) {
+                    if showsTrackNumber {
+                        trackNumberLabel
+                    } else {
+                        artwork
+                    }
+                    textBlock
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(TapOnlyButtonStyle())
+            .accessibilityLabel(
+                showsTrackNumber
+                    ? "Track \(trackNumber), \(song.title), \(song.artistName)"
+                    : "\(song.title), \(song.artistName)"
+            )
+            .accessibilityHint("Plays this song")
+
+            if isActive && isPlaying {
+                EqualizerBars()
+                    .padding(.trailing, 2)
+            }
+
+            Menu {
+                menuContent
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(0.9))
+                    .frame(width: 28, height: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("More options for \(song.title)")
+        }
+        .frame(height: 56)
+    }
+
+    private var trackNumberLabel: some View {
+        Text(trackNumber > 0 ? "\(trackNumber)" : "")
+            .font(Theme.font(16, weight: .semibold).monospacedDigit())
+            .foregroundStyle(isActive ? Theme.accent : Theme.secondaryText)
+            .frame(width: 46, height: 46)
+            .contentShape(Rectangle())
+    }
+
+    private var artwork: some View {
+        ZStack {
+            ArtworkView(
+                item: song.mediaItem,
+                cornerRadius: 8,
+                pixelSize: 150,
+                localArtworkData: song.localArtworkData,
+                localID: song.id,
+                localArtworkURL: song.localArtworkFileURL
+            )
+                .frame(width: 46, height: 46)
+
+            if isActive {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.black.opacity(0.42))
+                    .frame(width: 46, height: 46)
+                Image(systemName: isPlaying ? "waveform" : "play.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 46, height: 46)
+        .overlay(alignment: .topTrailing) {
+            if showsAppleMusicBadge {
+                if song.isAppleMusic {
+                    AppleMusicSongBadge()
+                        .padding(4)
+                } else {
+                    StashFolderSongBadge()
+                        .padding(4)
+                }
+            }
+        }
+    }
+
+    private var textBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Text(song.title)
+                    .font(Theme.font(16, weight: .medium))
+                    .foregroundStyle(isActive ? Theme.accent : Color.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if song.isExplicit {
+                    ExplicitBadge()
+                }
+            }
+            .frame(height: 20, alignment: .leading)
+
+            Text(song.artistName)
+                .font(Theme.font(14, weight: .regular))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(height: 16, alignment: .leading)
+        }
+        .frame(height: 38, alignment: .center)
+        .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder
+    private var menuContent: some View {
+        Button(action: onPlay) {
+            Label("Play", systemImage: "play.fill")
+        }
+        Button(action: onPlayNext) {
+            Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+        }
+        Button(action: onAddToQueue) {
+            Label("Add to Queue", systemImage: "text.badge.plus")
+        }
+        Menu {
+            Button(action: onNewPlaylistWithSong) {
+                Label("New Playlist…", systemImage: "plus")
+            }
+            Divider()
+            if customPlaylists.isEmpty {
+                Text("No Stash Playlists")
+            } else {
+                ForEach(customPlaylists) { playlist in
+                    let added = playlist.songs.contains { $0.id == song.id }
+                    Button {
+                        onAddToPlaylist(playlist)
+                    } label: {
+                        Label(playlist.title, systemImage: added ? "checkmark" : "music.note.list")
+                    }
+                    .disabled(added)
+                }
+            }
+        } label: {
+            Label("Add to Playlist", systemImage: "text.badge.plus")
+        }
+        Divider()
+        Button(action: onToggleFavorite) {
+            Label(isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: isFavorite ? "star.fill" : "star")
+        }
+        Button(action: onGoToAlbum) {
+            Label("Go to Album", systemImage: "square.stack")
+        }
+        if let onRemoveFromPlaylist {
+            Divider()
+            Button(role: .destructive, action: onRemoveFromPlaylist) {
+                Label("Remove from Playlist", systemImage: "minus.circle")
+            }
+        }
+    }
+}
+
+// MARK: - Generic catalog row
+
+/// Compact tappable row used for search results and other simple lists.
+struct CatalogRow: View {
+    let artworkItem: MPMediaItem?
+    let title: String
+    let subtitle: String
+    var isCircle: Bool = false
+    var showsAppleMusicBadge: Bool = false
+    var showsStashBadge: Bool = false
+    var localArtworkData: Data? = nil
+    var localID: UInt64 = 0
+    var localArtworkURL: URL? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if isCircle {
+                AvatarArtwork(
+                    item: artworkItem,
+                    size: 46,
+                    pixelSize: 190,
+                    localArtworkData: localArtworkData,
+                    localID: localID,
+                    localArtworkURL: localArtworkURL
+                )
+            } else {
+                ArtworkView(
+                    item: artworkItem,
+                    cornerRadius: 8,
+                    pixelSize: 150,
+                    localArtworkData: localArtworkData,
+                    localID: localID,
+                    localArtworkURL: localArtworkURL
+                )
+                    .frame(width: 46, height: 46)
+                    .overlay(alignment: .topTrailing) {
+                        if showsAppleMusicBadge {
+                            AppleMusicBadge()
+                                .scaleEffect(0.55, anchor: .topTrailing)
+                                .padding(3)
+                        } else if showsStashBadge {
+                            StashFolderBadge(showsAppIcon: true)
+                                .scaleEffect(0.55, anchor: .topTrailing)
+                                .padding(3)
+                        }
+                    }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Theme.font(16, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .frame(height: 20, alignment: .leading)
+                Text(subtitle)
+                    .font(Theme.font(13, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+                    .frame(height: 16, alignment: .leading)
+            }
+
+            Spacer(minLength: 8)
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.tertiaryText)
+        }
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Song list
+
+/// Styled list of song rows with dividers, active-track highlighting and per-row menus.
+struct SongList: View {
+    let songs: [Song]
+    let onPlay: (Song) -> Void
+    let showsAppleMusicBadge: Bool
+    let showsTrackNumber: Bool
+    let playlistID: MPMediaEntityPersistentID?
+
+    @Environment(PlayerEngine.self) private var player
+    @Environment(LibraryStore.self) private var library
+    @Environment(AppRouter.self) private var router
+
+    @State private var showsNewPlaylistAlert = false
+    @State private var newPlaylistName = ""
+    @State private var pendingSong: Song?
+
+    init(
+        songs: [Song],
+        showsAppleMusicBadge: Bool = true,
+        showsTrackNumber: Bool = false,
+        playlistID: MPMediaEntityPersistentID? = nil,
+        onPlay: @escaping (Song) -> Void
+    ) {
+        self.songs = songs
+        self.showsAppleMusicBadge = showsAppleMusicBadge
+        self.showsTrackNumber = showsTrackNumber
+        self.playlistID = playlistID
+        self.onPlay = onPlay
+    }
+
+    private var customPlaylists: [Playlist] {
+        library.playlists.filter(\.isCustom)
+    }
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                SongRow(
+                    song: song,
+                    isActive: player.currentSong?.id == song.id,
+                    isPlaying: player.isPlaying,
+                    isFavorite: library.isFavorite(song),
+                    showsAppleMusicBadge: showsAppleMusicBadge,
+                    showsTrackNumber: showsTrackNumber,
+                    trackNumber: song.trackNumber > 0 ? song.trackNumber : index + 1,
+                    customPlaylists: customPlaylists,
+                    onAddToPlaylist: { playlist in
+                        library.addSong(song, toPlaylistID: playlist.id)
+                    },
+                    onNewPlaylistWithSong: {
+                        pendingSong = song
+                        newPlaylistName = ""
+                        showsNewPlaylistAlert = true
+                    },
+                    onRemoveFromPlaylist: playlistID.map { id in
+                        { library.removeSong(song, fromPlaylistID: id) }
+                    },
+                    onPlay: { onPlay(song) },
+                    onPlayNext: { player.playNext(song) },
+                    onAddToQueue: { player.addToQueue(song) },
+                    onToggleFavorite: { library.toggleFavorite(song) },
+                    onGoToAlbum: { router.push(.album(song.albumID)) }
+                )
+
+                if index < songs.count - 1 {
+                    Divider()
+                        .overlay(Theme.separator)
+                        .padding(.leading, 58)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.horizontalPadding)
+        .alert("New Playlist", isPresented: $showsNewPlaylistAlert) {
+            TextField("Playlist name", text: $newPlaylistName)
+            Button("Create") {
+                if let song = pendingSong,
+                   let id = library.createCustomPlaylist(named: newPlaylistName) {
+                    library.addSong(song, toPlaylistID: id)
+                }
+                pendingSong = nil
+                newPlaylistName = ""
+            }
+            Button("Cancel", role: .cancel) {
+                pendingSong = nil
+                newPlaylistName = ""
+            }
+        } message: {
+            Text("Create a Stash playlist and add this song to it.")
+        }
+    }
+}

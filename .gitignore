@@ -1,0 +1,22 @@
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Python helper scripts
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local build artifacts downloaded from CI
+artifacts/
+IPA/
+*.ipa
+kHzLite-simulator*.zip

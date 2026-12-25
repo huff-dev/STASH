@@ -1,0 +1,59 @@
+name: iOS Device IPA (Unsigned)
+
+# Manual-only: start it from Actions -> "iOS Device IPA (Unsigned)" -> Run workflow
+# when you need an installable-on-device build for Sideloadly / AltStore / SideStore.
+on:
+  workflow_dispatch:
+
+jobs:
+  device-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Archive for iOS device (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project kHzLite.xcodeproj \
+            -scheme kHzLite \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/kHzLite.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="$RUNNER_TEMP/kHzLite.xcarchive/Products/Applications/Stash.app"
+          test -d "$APP_PATH"
+          echo "App bundle: $APP_PATH"
+          file "$APP_PATH/Stash"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry kHzLite-unsigned.ipa Payload
+
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp kHzLite-unsigned.ipa "$GITHUB_WORKSPACE/artifacts/"
+          ls -lh "$GITHUB_WORKSPACE/artifacts/kHzLite-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: kHzLite-unsigned-ipa
+          path: artifacts/kHzLite-unsigned.ipa
+          if-no-files-found: error

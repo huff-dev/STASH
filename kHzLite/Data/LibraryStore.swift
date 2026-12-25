@@ -1,0 +1,1625 @@
+import AVFoundation
+import CoreMedia
+import Foundation
+import MediaPlayer
+import Observation
+import UIKit
+
+private struct CustomPlaylistRecord: Codable {
+    var id: String
+    var title: String
+    var songIDs: [String]
+    var createdAt: Date
+    var coverFileName: String?
+}
+
+/// Observable wrapper around the user's music sources: the Apple Music library
+/// (MediaPlayer framework) and audio files stored in the app's Documents folder.
+@Observable
+final class LibraryStore {
+    enum AccessState: Equatable {
+        case notDetermined
+        case denied
+        case restricted
+        case authorized
+    }
+
+    // MARK: State
+
+    private(set) var accessState: AccessState
+    private(set) var isAppleMusicSourceEnabled: Bool
+    private(set) var isFolderSourceEnabled: Bool
+    private var appleMusicSongs: [Song] = []
+    private var appleMusicAlbums: [Album] = []
+    private var appleMusicPlaylists: [Playlist] = []
+    private var appleMusicRecentlyAddedSongs: [Song] = []
+    private var appleMusicRecentlyAddedAlbums: [Album] = []
+    private var folderSongs: [Song] = []
+    private var folderAlbums: [Album] = []
+    private var folderRecentlyAddedSongs: [Song] = []
+    private var folderRecentlyAddedAlbums: [Album] = []
+    private(set) var songs: [Song] = []
+    private(set) var albums: [Album] = []
+    private(set) var artists: [Artist] = []
+    private(set) var playlists: [Playlist] = []
+    private(set) var recentlyAddedSongs: [Song] = []
+    private(set) var recentlyAddedAlbums: [Album] = []
+    private(set) var isLoading = false
+    private(set) var hasLoaded = false
+    private(set) var loadGeneration = 0
+    private(set) var errorMessage: String?
+
+    var favoriteSongIDs: Set<MPMediaEntityPersistentID>
+
+    // MARK: Derived
+
+    /// True when the library is authorized, loaded, and contains at least one song.
+    var isReady: Bool {
+        accessState == .authorized && hasLoaded && !songs.isEmpty
+    }
+
+    var isEmpty: Bool { songs.isEmpty }
+
+    var favoriteSongs: [Song] {
+        songs
+            .filter { favoriteSongIDs.contains($0.id) }
+            .sorted { lhs, rhs in
+                let byTitle = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+                if byTitle == .orderedSame {
+                    return lhs.artistName.localizedCaseInsensitiveCompare(rhs.artistName) == .orderedAscending
+                }
+                return byTitle == .orderedAscending
+            }
+    }
+
+    var totalDuration: TimeInterval { songs.totalDuration }
+
+    // MARK: Private
+
+    private let defaults: UserDefaults
+    private var customPlaylistRecords: [CustomPlaylistRecord] = []
+    private static let favoritesKey = "khzLite.favoriteSongs.v2"
+    private static let appleMusicSourceKey = "stash.library.appleMusicSourceEnabled.v1"
+    private static let folderSourceKey = "stash.library.folderSourceEnabled.v1"
+    private static let customPlaylistsKey = "stash.customPlaylists.v1"
+    private var libraryObserver: NSObjectProtocol?
+    @ObservationIgnored private var reloadQueued = false
+    @ObservationIgnored private var lastFolderRefresh = Date.distantPast
+    // O(1) lookup indexes rebuilt whenever the library loads.
+    @ObservationIgnored private var albumsByID: [MPMediaEntityPersistentID: Album] = [:]
+    @ObservationIgnored private var artistsByID: [MPMediaEntityPersistentID: Artist] = [:]
+    @ObservationIgnored private var playlistsByID: [MPMediaEntityPersistentID: Playlist] = [:]
+
+    // MARK: Lifecycle
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.accessState = Self.map(MPMediaLibrary.authorizationStatus())
+        if defaults.object(forKey: Self.appleMusicSourceKey) == nil {
+            self.isAppleMusicSourceEnabled = true
+        } else {
+            self.isAppleMusicSourceEnabled = defaults.bool(forKey: Self.appleMusicSourceKey)
+        }
+        if defaults.object(forKey: Self.folderSourceKey) == nil {
+            self.isFolderSourceEnabled = true
+        } else {
+            self.isFolderSourceEnabled = defaults.bool(forKey: Self.folderSourceKey)
+        }
+        let storedFavorites = defaults.stringArray(forKey: Self.favoritesKey) ?? []
+        self.favoriteSongIDs = Set(storedFavorites.compactMap { UInt64($0) })
+        if accessState == .denied || accessState == .restricted {
+            self.isAppleMusicSourceEnabled = false
+            defaults.set(false, forKey: Self.appleMusicSourceKey)
+        }
+        if let data = defaults.data(forKey: Self.customPlaylistsKey),
+           let saved = try? JSONDecoder().decode([CustomPlaylistRecord].self, from: data) {
+            self.customPlaylistRecords = saved
+        }
+
+        libraryObserver = NotificationCenter.default.addObserver(
+            forName: .MPMediaLibraryDidChange,
+            object: MPMediaLibrary.default(),
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, self.accessState == .authorized else { return }
+            if self.isLoading {
+                // Coalesce bursts of library-change notifications into one follow-up reload.
+                self.reloadQueued = true
+            } else {
+                self.loadLibrary()
+            }
+        }
+
+        MPMediaLibrary.default().beginGeneratingLibraryChangeNotifications()
+
+        // Always load: the app folder is scanned even without Apple Music access.
+        loadLibrary()
+    }
+
+    deinit {
+        if let libraryObserver {
+            NotificationCenter.default.removeObserver(libraryObserver)
+        }
+        MPMediaLibrary.default().endGeneratingLibraryChangeNotifications()
+    }
+
+    // MARK: Authorization
+
+    /// Checks the current permission state and starts loading if access is allowed.
+    func start() {
+        let status = Self.map(MPMediaLibrary.authorizationStatus())
+        if status != accessState {
+            accessState = status
+        }
+        disableAppleMusicSourceIfAccessDenied()
+        switch accessState {
+        case .authorized:
+            if !hasLoaded, !isLoading {
+                loadLibrary()
+            }
+        case .notDetermined:
+            requestAccess()
+        case .denied, .restricted:
+            break
+        }
+    }
+
+    /// Called when the app returns to the foreground (e.g. back from Settings, Music
+    /// or the Files app). Rescans folder files and refreshes Apple Music as needed.
+    func handleBecomingActive() {
+        let previousState = accessState
+        let status = Self.map(MPMediaLibrary.authorizationStatus())
+        if status != accessState {
+            accessState = status
+        }
+        disableAppleMusicSourceIfAccessDenied()
+
+        // Only refetch Apple Music when authorization changed or it has never loaded.
+        if accessState == .authorized, (!hasLoaded || previousState != accessState) {
+            if !isLoading {
+                loadLibrary()
+            }
+            return
+        }
+
+        // Foreground checks use the incremental folder index and are throttled.
+        let now = Date()
+        guard now.timeIntervalSince(lastFolderRefresh) > 1.5 else { return }
+        lastFolderRefresh = now
+        refreshFolderLibrary()
+    }
+
+    func setAppleMusicSourceEnabled(_ enabled: Bool) {
+        guard enabled != isAppleMusicSourceEnabled else { return }
+        isAppleMusicSourceEnabled = enabled
+        defaults.set(enabled, forKey: Self.appleMusicSourceKey)
+        rebuildDerivedLibrary()
+        loadGeneration += 1
+        if enabled, accessState == .authorized, (!hasLoaded || appleMusicSongs.isEmpty), !isLoading {
+            loadLibrary()
+        }
+    }
+
+    /// Handles a user request to enable the Apple Music source. When permission is
+    /// denied, the source stays off and the app's Settings page is opened instead.
+    func requestEnableAppleMusicSource() {
+        switch accessState {
+        case .authorized:
+            setAppleMusicSourceEnabled(true)
+        case .notDetermined:
+            if !isAppleMusicSourceEnabled {
+                isAppleMusicSourceEnabled = true
+                defaults.set(true, forKey: Self.appleMusicSourceKey)
+                rebuildDerivedLibrary()
+                loadGeneration += 1
+            }
+            requestAccess()
+        case .denied, .restricted:
+            disableAppleMusicSourceIfAccessDenied()
+            openAppSettings()
+        }
+    }
+
+    private func disableAppleMusicSourceIfAccessDenied() {
+        guard accessState == .denied || accessState == .restricted,
+              isAppleMusicSourceEnabled else { return }
+        isAppleMusicSourceEnabled = false
+        defaults.set(false, forKey: Self.appleMusicSourceKey)
+        rebuildDerivedLibrary()
+        loadGeneration += 1
+    }
+
+    private func openAppSettings() {
+        Task { @MainActor in
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+            UIApplication.shared.open(url)
+        }
+    }
+
+    func setFolderSourceEnabled(_ enabled: Bool) {
+        guard enabled != isFolderSourceEnabled else { return }
+        isFolderSourceEnabled = enabled
+        defaults.set(enabled, forKey: Self.folderSourceKey)
+        rebuildDerivedLibrary()
+        loadGeneration += 1
+        if enabled, !isLoading {
+            loadLibrary()
+        }
+    }
+
+    /// Shows the system Media & Apple Music permission prompt.
+    func requestAccess() {
+        MPMediaLibrary.requestAuthorization { [weak self] status in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.accessState = Self.map(status)
+                if self.accessState == .authorized {
+                    if self.isLoading {
+                        self.reloadQueued = true
+                    } else {
+                        self.loadLibrary()
+                    }
+                } else {
+                    self.disableAppleMusicSourceIfAccessDenied()
+                }
+            }
+        }
+    }
+
+    // MARK: Loading
+
+    /// Reads songs, albums, artists and playlists from the Apple Music library (if
+    /// authorized) and rescans audio files in the app's Documents folder.
+    func loadLibrary() {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        let loadAppleMusic = accessState == .authorized
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let songs = loadAppleMusic ? Self.fetchSongs() : []
+            let albums = Self.makeAlbums(from: songs)
+            let playlists = loadAppleMusic ? Self.fetchPlaylists() : []
+            let scannedFolderSongs = Self.fetchFolderSongs()
+            let scannedFolderAlbums = Self.makeAlbums(from: scannedFolderSongs)
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.appleMusicSongs = songs
+                self.appleMusicAlbums = albums
+                self.appleMusicPlaylists = playlists
+                self.appleMusicRecentlyAddedSongs = songs.sorted { $0.dateAdded > $1.dateAdded }
+                self.appleMusicRecentlyAddedAlbums = albums.sorted { $0.dateAdded > $1.dateAdded }
+                self.folderSongs = scannedFolderSongs
+                self.folderAlbums = scannedFolderAlbums
+                self.folderRecentlyAddedSongs = scannedFolderSongs.sorted { $0.dateAdded > $1.dateAdded }
+                self.folderRecentlyAddedAlbums = scannedFolderAlbums.sorted { $0.dateAdded > $1.dateAdded }
+                self.rebuildDerivedLibrary()
+                self.isLoading = false
+                self.hasLoaded = true
+                self.loadGeneration += 1
+
+                if self.reloadQueued {
+                    self.reloadQueued = false
+                    self.loadLibrary()
+                } else {
+                    self.prewarmVisibleArtwork()
+                }
+            }
+        }
+    }
+
+    /// Refreshes only the app-folder source using its incremental persistent index.
+    private func refreshFolderLibrary() {
+        guard !isLoading else { return }
+        isLoading = true
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let scannedFolderSongs = Self.fetchFolderSongs()
+            let scannedFolderAlbums = Self.makeAlbums(from: scannedFolderSongs)
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.folderSongs = scannedFolderSongs
+                self.folderAlbums = scannedFolderAlbums
+                self.folderRecentlyAddedSongs = scannedFolderSongs.sorted { $0.dateAdded > $1.dateAdded }
+                self.folderRecentlyAddedAlbums = scannedFolderAlbums.sorted { $0.dateAdded > $1.dateAdded }
+                self.rebuildDerivedLibrary()
+                self.isLoading = false
+                self.hasLoaded = true
+                self.loadGeneration += 1
+
+                if self.reloadQueued {
+                    self.reloadQueued = false
+                    self.loadLibrary()
+                }
+            }
+        }
+    }
+
+    /// Rebuilds the exposed library from the enabled sources and refreshes lookups.
+    private func rebuildDerivedLibrary() {
+        var combinedSongs: [Song] = []
+        var combinedAlbums: [Album] = []
+        var combinedRecentSongs: [Song] = []
+        var combinedRecentAlbums: [Album] = []
+
+        if isAppleMusicSourceEnabled {
+            combinedSongs.append(contentsOf: appleMusicSongs)
+            combinedAlbums.append(contentsOf: appleMusicAlbums)
+            combinedRecentSongs.append(contentsOf: appleMusicRecentlyAddedSongs)
+            combinedRecentAlbums.append(contentsOf: appleMusicRecentlyAddedAlbums)
+        }
+        if isFolderSourceEnabled {
+            combinedSongs.append(contentsOf: folderSongs)
+            combinedAlbums.append(contentsOf: folderAlbums)
+            combinedRecentSongs.append(contentsOf: folderRecentlyAddedSongs)
+            combinedRecentAlbums.append(contentsOf: folderRecentlyAddedAlbums)
+        }
+
+        songs = combinedSongs
+        let sortedAlbums = combinedAlbums.sorted { lhs, rhs in
+            if lhs.dateAdded != rhs.dateAdded {
+                return lhs.dateAdded > rhs.dateAdded
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+        albums = sortedAlbums
+        // Build artists once from the combined songs/albums so a matching artist from
+        // Apple Music and the app folder becomes one page containing both albums.
+        artists = Self.makeArtists(from: combinedSongs, albums: sortedAlbums)
+
+        let songsByID = Dictionary(combinedSongs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let resolvedCustomPlaylists: [Playlist] = customPlaylistRecords.map { record in
+            let id = UInt64(record.id) ?? syntheticMediaID("stash-playlist|\(record.id)")
+            let playlistSongs = record.songIDs
+                .compactMap { UInt64($0) }
+                .compactMap { songsByID[$0] }
+            let coverURL = Self.customPlaylistCoverURL(for: id, fileName: record.coverFileName)
+            let hasCustomCover = coverURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            let appleArtwork = playlistSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem
+            let folderArtwork = playlistSongs.first(where: { $0.localArtworkFileURL != nil })?.localArtworkFileURL
+            return Playlist(
+                id: id,
+                title: record.title,
+                artworkItem: hasCustomCover ? nil : appleArtwork,
+                songs: playlistSongs,
+                artworkFileURL: hasCustomCover ? coverURL : (appleArtwork == nil ? folderArtwork : nil),
+                isCustom: true,
+                dateAddedOverride: record.createdAt
+            )
+        }
+        let applePlaylists = isAppleMusicSourceEnabled ? appleMusicPlaylists : []
+        playlists = (resolvedCustomPlaylists + applePlaylists).sorted { lhs, rhs in
+            if lhs.dateAdded != rhs.dateAdded {
+                return lhs.dateAdded > rhs.dateAdded
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+        recentlyAddedSongs = combinedRecentSongs.sorted { lhs, rhs in
+            if lhs.dateAdded != rhs.dateAdded {
+                return lhs.dateAdded > rhs.dateAdded
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+        recentlyAddedAlbums = combinedRecentAlbums.sorted { lhs, rhs in
+            if lhs.dateAdded != rhs.dateAdded {
+                return lhs.dateAdded > rhs.dateAdded
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+        albumsByID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        artistsByID = Dictionary(artists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        playlistsByID = Dictionary(playlists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Warms artwork thumbnails in the background so grids and rows render instantly.
+    private func prewarmVisibleArtwork() {
+        let albumItems = albums.prefix(12).map(\.artworkItem)
+        let artistItems = artists.prefix(12).map(\.artworkItem)
+        let playlistItems = playlists.prefix(10).map(\.artworkItem)
+
+        Task(priority: .utility) {
+            await ArtworkLoader.shared.prewarm(items: albumItems, sizes: [420])
+            await ArtworkLoader.shared.prewarm(items: artistItems, sizes: [220])
+            await ArtworkLoader.shared.prewarm(items: playlistItems, sizes: [420])
+        }
+    }
+
+    // MARK: Lookups
+
+    func song(withID id: MPMediaEntityPersistentID) -> Song? {
+        songs.first { $0.id == id }
+    }
+
+    func album(id: MPMediaEntityPersistentID?) -> Album? {
+        guard let id else { return nil }
+        return albumsByID[id] ?? albums.first { $0.id == id }
+    }
+
+    func artist(id: MPMediaEntityPersistentID?) -> Artist? {
+        guard let id else { return nil }
+        return artistsByID[id] ?? artists.first { $0.id == id }
+    }
+
+    func playlist(id: MPMediaEntityPersistentID?) -> Playlist? {
+        guard let id else { return nil }
+        return playlistsByID[id] ?? playlists.first { $0.id == id }
+    }
+
+    // MARK: Favorites
+
+    func isFavorite(_ song: Song) -> Bool {
+        favoriteSongIDs.contains(song.id)
+    }
+
+    func toggleFavorite(_ song: Song) {
+        if favoriteSongIDs.contains(song.id) {
+            favoriteSongIDs.remove(song.id)
+        } else {
+            favoriteSongIDs.insert(song.id)
+        }
+        persistFavorites()
+    }
+
+    private func persistFavorites() {
+        defaults.set(favoriteSongIDs.map { String($0) }, forKey: Self.favoritesKey)
+    }
+
+    // MARK: Custom Stash playlists
+
+    private static func customPlaylistCoverDirectory() -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("StashPlaylistCovers", isDirectory: true)
+    }
+
+    private static func ensureCustomPlaylistCoverDirectory() {
+        guard let directory = customPlaylistCoverDirectory() else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    private static func customPlaylistCoverURL(for id: UInt64, fileName: String?) -> URL? {
+        guard let fileName, !fileName.isEmpty else { return nil }
+        return customPlaylistCoverDirectory()?.appendingPathComponent(fileName)
+    }
+
+    private func customPlaylistIndex(id: MPMediaEntityPersistentID) -> Int? {
+        let key = String(id)
+        return customPlaylistRecords.firstIndex { $0.id == key }
+    }
+
+    private func persistCustomPlaylists() {
+        guard let data = try? JSONEncoder().encode(customPlaylistRecords) else { return }
+        defaults.set(data, forKey: Self.customPlaylistsKey)
+    }
+
+    @discardableResult
+    func createCustomPlaylist(named rawTitle: String) -> MPMediaEntityPersistentID? {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return nil }
+        let id = syntheticMediaID("stash-playlist|\(UUID().uuidString)")
+        customPlaylistRecords.insert(
+            CustomPlaylistRecord(
+                id: String(id),
+                title: title,
+                songIDs: [],
+                createdAt: Date(),
+                coverFileName: nil
+            ),
+            at: 0
+        )
+        persistCustomPlaylists()
+        rebuildDerivedLibrary()
+        return id
+    }
+
+    func renameCustomPlaylist(id: MPMediaEntityPersistentID, to rawTitle: String) {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, let index = customPlaylistIndex(id: id) else { return }
+        customPlaylistRecords[index].title = title
+        persistCustomPlaylists()
+        rebuildDerivedLibrary()
+    }
+
+    func addSong(_ song: Song, toPlaylistID id: MPMediaEntityPersistentID) {
+        guard let index = customPlaylistIndex(id: id) else { return }
+        let songID = String(song.id)
+        guard !customPlaylistRecords[index].songIDs.contains(songID) else { return }
+        customPlaylistRecords[index].songIDs.append(songID)
+        persistCustomPlaylists()
+        rebuildDerivedLibrary()
+    }
+
+    func removeSong(_ song: Song, fromPlaylistID id: MPMediaEntityPersistentID) {
+        guard let index = customPlaylistIndex(id: id) else { return }
+        let songID = String(song.id)
+        guard customPlaylistRecords[index].songIDs.contains(songID) else { return }
+        customPlaylistRecords[index].songIDs.removeAll { $0 == songID }
+        persistCustomPlaylists()
+        rebuildDerivedLibrary()
+    }
+
+    func setCustomPlaylistCover(id: MPMediaEntityPersistentID, imageData: Data?) {
+        guard let index = customPlaylistIndex(id: id) else { return }
+        let oldFileName = customPlaylistRecords[index].coverFileName
+        let oldURL = Self.customPlaylistCoverURL(for: id, fileName: oldFileName)
+
+        if let imageData, let compressed = Self.compressedArtworkData(imageData, maxDimension: 1024) {
+            Self.ensureCustomPlaylistCoverDirectory()
+            let fileName = "\(id)-\(UUID().uuidString).jpg"
+            guard let newURL = Self.customPlaylistCoverURL(for: id, fileName: fileName),
+                  (try? compressed.write(to: newURL, options: .atomic)) != nil else {
+                return
+            }
+            customPlaylistRecords[index].coverFileName = fileName
+            persistCustomPlaylists()
+            if let oldURL { try? FileManager.default.removeItem(at: oldURL) }
+        } else {
+            customPlaylistRecords[index].coverFileName = nil
+            persistCustomPlaylists()
+            if let oldURL { try? FileManager.default.removeItem(at: oldURL) }
+        }
+        rebuildDerivedLibrary()
+    }
+
+    // MARK: Search
+
+    func searchSongs(_ query: String) -> [Song] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return songs.filter {
+            $0.title.localizedCaseInsensitiveContains(needle)
+                || $0.artistName.localizedCaseInsensitiveContains(needle)
+                || $0.albumTitle.localizedCaseInsensitiveContains(needle)
+        }
+    }
+
+    func searchAlbums(_ query: String) -> [Album] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return albums.filter {
+            $0.title.localizedCaseInsensitiveContains(needle)
+                || $0.artistName.localizedCaseInsensitiveContains(needle)
+                || $0.genre.localizedCaseInsensitiveContains(needle)
+        }
+    }
+
+    func searchArtists(_ query: String) -> [Artist] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return artists.filter { $0.name.localizedCaseInsensitiveContains(needle) }
+    }
+
+    func searchPlaylists(_ query: String) -> [Playlist] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        return playlists.filter { $0.title.localizedCaseInsensitiveContains(needle) }
+    }
+
+    // MARK: MediaPlayer queries
+
+    private static func map(_ status: MPMediaLibraryAuthorizationStatus) -> AccessState {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        case .restricted: return .restricted
+        case .authorized: return .authorized
+        @unknown default: return .denied
+        }
+    }
+
+    private static func fetchSongs() -> [Song] {
+        let items = MPMediaQuery.songs().items ?? []
+        var seen = Set<MPMediaEntityPersistentID>()
+        var result: [Song] = []
+
+        for item in items where item.playbackDuration > 0 {
+            let song = Song(mediaItem: item)
+            if seen.insert(song.id).inserted {
+                result.append(song)
+            }
+        }
+
+        return result.sorted { lhs, rhs in
+            let byTitle = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+            if byTitle == .orderedSame {
+                return lhs.artistName.localizedCaseInsensitiveCompare(rhs.artistName) == .orderedAscending
+            }
+            return byTitle == .orderedAscending
+        }
+    }
+
+    private static func makeAlbums(from songs: [Song]) -> [Album] {
+        let groups = Dictionary(grouping: songs, by: \.albumID)
+
+        let albums: [Album] = groups.map { id, items in
+            let sortedSongs = items.sorted { lhs, rhs in
+                if lhs.discNumber != rhs.discNumber { return lhs.discNumber < rhs.discNumber }
+                if lhs.trackNumber != rhs.trackNumber { return lhs.trackNumber < rhs.trackNumber }
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
+            let first = sortedSongs[0]
+            return Album(
+                id: id,
+                source: first.source,
+                title: first.albumTitle,
+                artistName: first.albumArtistName,
+                artistID: first.artistID,
+                genre: first.genre,
+                year: first.year,
+                artworkItem: sortedSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem,
+                artworkData: sortedSongs.first(where: { $0.localArtworkData != nil })?.localArtworkData,
+                artworkFileURL: sortedSongs.first(where: { $0.localArtworkFileURL != nil })?.localArtworkFileURL,
+                songs: sortedSongs
+            )
+        }
+
+        return albums.sorted {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+    }
+
+    private static func makeArtists(from songs: [Song], albums: [Album]) -> [Artist] {
+        let groups = Dictionary(grouping: songs, by: \.artistID)
+
+        let artists: [Artist] = groups.map { id, items in
+            let sortedSongs = items.sorted { lhs, rhs in
+                if lhs.playCount == rhs.playCount {
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
+                return lhs.playCount > rhs.playCount
+            }
+            let artistAlbums = albums.filter { album in
+                album.songs.contains(where: { $0.artistID == id })
+            }
+            let artworkItem = sortedSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem
+            return Artist(
+                id: id,
+                source: sortedSongs.contains(where: { $0.source == .appleMusic }) ? .appleMusic : .folder,
+                name: sortedSongs[0].artistName,
+                artworkItem: artworkItem,
+                artworkData: artworkItem == nil
+                    ? sortedSongs.first(where: { $0.localArtworkData != nil })?.localArtworkData
+                    : nil,
+                artworkFileURL: artworkItem == nil
+                    ? sortedSongs.first(where: { $0.localArtworkFileURL != nil })?.localArtworkFileURL
+                    : nil,
+                songs: sortedSongs,
+                albums: artistAlbums
+            )
+        }
+
+        return artists.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    // MARK: App folder scanning
+
+    private struct FolderTags {
+        var title: String?
+        var artist: String?
+        var album: String?
+        var trackNumber: Int?
+        var artwork: Data?
+        var sampleRate: Int?
+        var bitsPerSample: Int?
+        var lyrics: String?
+        var syncedLyrics: String?
+        var isExplicit: Bool?
+    }
+
+    // Formats natively decodable by AVFoundation on iOS. OGG/Opus/WMA/APE are not
+    // supported by AVPlayer and would need a third-party decoder.
+    private static let folderAudioExtensions: Set<String> = [
+        "mp3", "m4a", "m4b", "aac", "adts", "wav", "wave", "aif", "aiff", "aifc", "flac", "caf"
+    ]
+
+    private struct CachedFolderSong: Codable {
+        var path: String
+        var fileSize: Int64
+        var modificationDate: TimeInterval
+        var addedDate: TimeInterval
+        var title: String?
+        var artist: String?
+        var album: String?
+        var trackNumber: Int
+        var duration: TimeInterval
+        var isLossless: Bool
+        var losslessQuality: String?
+        var isExplicit: Bool
+        var lyrics: String?
+        var hasArtwork: Bool
+    }
+
+    private struct FolderIndex: Codable {
+        var version: Int
+        var entries: [String: CachedFolderSong]
+    }
+
+    private struct FolderCandidate: Sendable {
+        let url: URL
+        let path: String
+        let fileSize: Int64
+        let modificationDate: TimeInterval
+        let addedDate: TimeInterval
+        let fileExtension: String
+        let albumFallback: String?
+    }
+
+    private final class FolderParseResults: @unchecked Sendable {
+        private let lock = NSLock()
+        private var records: [String: CachedFolderSong] = [:]
+
+        func set(_ record: CachedFolderSong, for path: String) {
+            lock.lock()
+            records[path] = record
+            lock.unlock()
+        }
+
+        func snapshot() -> [String: CachedFolderSong] {
+            lock.lock()
+            defer { lock.unlock() }
+            return records
+        }
+    }
+
+    private static func folderCacheDirectory() -> URL? {
+        // Application Support (unlike Caches) is not purged by the system and
+        // survives app updates, keeping the folder index/artwork durable.
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("StashFolderCache", isDirectory: true)
+    }
+
+    private static func ensureFolderCacheDirectories() {
+        guard let base = folderCacheDirectory() else { return }
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: base.appendingPathComponent("Artwork", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+    }
+
+    private static func folderIndexURL() -> URL? {
+        folderCacheDirectory()?.appendingPathComponent("folder-index.json")
+    }
+
+    private static func folderArtworkDirectory() -> URL? {
+        folderCacheDirectory()?.appendingPathComponent("Artwork", isDirectory: true)
+    }
+
+    private static func folderArtworkFileURL(for songID: UInt64) -> URL? {
+        folderArtworkDirectory()?.appendingPathComponent("\(songID).jpg")
+    }
+
+    private static func folderSongID(forPath path: String) -> UInt64 {
+        syntheticMediaID("folder|\(path)")
+    }
+
+    private static func loadFolderIndex() -> FolderIndex {
+        guard let url = folderIndexURL(),
+              let data = try? Data(contentsOf: url),
+              let index = try? JSONDecoder().decode(FolderIndex.self, from: data),
+              index.version == 5 else {
+            return FolderIndex(version: 5, entries: [:])
+        }
+        return index
+    }
+
+    private static func saveFolderIndex(_ index: FolderIndex) {
+        guard let url = folderIndexURL(),
+              let data = try? JSONEncoder().encode(index) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    private static func parseFolderCandidate(_ candidate: FolderCandidate) -> CachedFolderSong? {
+        let url = candidate.url
+        let asset = AVURLAsset(url: url)
+        let seconds = CMTimeGetSeconds(asset.duration)
+        guard seconds.isFinite, seconds > 0.2 else { return nil }
+
+        let metadata = asset.commonMetadata
+        func value(for identifier: AVMetadataIdentifier) -> String? {
+            let raw = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: identifier)
+                .first?
+                .stringValue
+            guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return raw
+        }
+
+        let ext = candidate.fileExtension
+        let flacTags = ext == "flac" ? readFLACTags(from: url) : nil
+        let losslessInfo = losslessAudioInfo(asset, fileExtension: ext, flacTags: flacTags)
+        let embeddedLyrics = extractEmbeddedLyrics(from: asset, flacTags: flacTags)
+        let explicit = explicitFlag(asset: asset, fileExtension: ext, flacTags: flacTags, url: url)
+        let trackNumber = extractTrackNumber(from: asset, flacTags: flacTags)
+        let title = value(for: .commonIdentifierTitle) ?? flacTags?.title
+        let artist = value(for: .commonIdentifierArtist) ?? flacTags?.artist
+        let album = value(for: .commonIdentifierAlbumName) ?? flacTags?.album ?? candidate.albumFallback
+
+        let artworkInfo = AVMetadataItem.metadataItems(
+            from: metadata,
+            filteredByIdentifier: .commonIdentifierArtwork
+        ).first
+        let artworkData = compressedArtworkData(artworkInfo?.dataValue ?? flacTags?.artwork)
+        let artworkURL = folderArtworkFileURL(for: folderSongID(forPath: candidate.path))
+        var hasArtwork = false
+        if let artworkData, let artworkURL,
+           (try? artworkData.write(to: artworkURL, options: .atomic)) != nil {
+            hasArtwork = true
+        } else if let artworkURL {
+            try? FileManager.default.removeItem(at: artworkURL)
+        }
+
+        return CachedFolderSong(
+            path: candidate.path,
+            fileSize: candidate.fileSize,
+            modificationDate: candidate.modificationDate,
+            addedDate: candidate.addedDate,
+            title: title,
+            artist: artist,
+            album: album,
+            trackNumber: trackNumber,
+            duration: seconds,
+            isLossless: losslessInfo.isLossless,
+            losslessQuality: losslessInfo.quality,
+            isExplicit: explicit,
+            lyrics: embeddedLyrics,
+            hasArtwork: hasArtwork
+        )
+    }
+
+    private static func makeFolderSong(
+        from candidate: FolderCandidate,
+        record: CachedFolderSong
+    ) -> Song {
+        let songID = folderSongID(forPath: candidate.path)
+        var artworkFileURL: URL? = nil
+        if record.hasArtwork, let url = folderArtworkFileURL(for: songID),
+           FileManager.default.fileExists(atPath: url.path) {
+            artworkFileURL = url
+        }
+        return Song(
+            localFileURL: candidate.url,
+            relativePath: candidate.path,
+            title: record.title,
+            artistName: record.artist,
+            albumTitle: record.album ?? candidate.albumFallback,
+            duration: record.duration,
+            trackNumber: record.trackNumber,
+            isLossless: record.isLossless,
+            losslessQuality: record.losslessQuality,
+            isExplicit: record.isExplicit,
+            dateAdded: Date(timeIntervalSince1970: record.addedDate),
+            artworkData: nil,
+            artworkFileURL: artworkFileURL,
+            lyrics: record.lyrics
+        )
+    }
+
+    /// Incrementally scans the app's Documents folder. Unchanged files reuse the
+    /// persisted metadata index; only new/changed files are parsed and have their
+    /// artwork cached to disk. Metadata and artwork are loaded lazily by views.
+    private static func fetchFolderSongs() -> [Song] {
+        let fileManager = FileManager.default
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return []
+        }
+
+        // Keep at least one visible folder inside Documents so iOS Files lists the
+        // Stash app container under On My iPhone even before music is added.
+        let musicFolder = documents.appendingPathComponent("Music", isDirectory: true)
+        try? fileManager.createDirectory(at: musicFolder, withIntermediateDirectories: true)
+        ensureFolderCacheDirectories()
+
+        let resourceKeys: [URLResourceKey] = [
+            .isRegularFileKey,
+            .fileSizeKey,
+            .addedToDirectoryDateKey,
+            .contentModificationDateKey,
+            .creationDateKey
+        ]
+        guard let enumerator = fileManager.enumerator(
+            at: documents,
+            includingPropertiesForKeys: resourceKeys,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+
+        let documentPath = documents.standardizedFileURL.path
+        var candidates: [FolderCandidate] = []
+
+        for case let rawURL as URL in enumerator {
+            let url = rawURL.standardizedFileURL
+            let ext = url.pathExtension.lowercased()
+            guard folderAudioExtensions.contains(ext) else { continue }
+            guard let values = try? url.resourceValues(forKeys: Set(resourceKeys)),
+                  values.isRegularFile == true else { continue }
+
+            let absolutePath = url.path
+            let relativePath: String
+            if absolutePath.hasPrefix(documentPath + "/") {
+                relativePath = String(absolutePath.dropFirst(documentPath.count + 1))
+            } else {
+                relativePath = url.lastPathComponent
+            }
+            let parentFolder = url.deletingLastPathComponent().standardizedFileURL.path
+            let albumFallback = parentFolder != documentPath
+                ? url.deletingLastPathComponent().lastPathComponent
+                : nil
+            let addedDate = values.addedToDirectoryDate
+                ?? values.contentModificationDate
+                ?? values.creationDate
+                ?? Date()
+            candidates.append(
+                FolderCandidate(
+                    url: url,
+                    path: relativePath,
+                    fileSize: Int64(values.fileSize ?? 0),
+                    modificationDate: (values.contentModificationDate ?? .distantPast).timeIntervalSince1970,
+                    addedDate: addedDate.timeIntervalSince1970,
+                    fileExtension: ext,
+                    albumFallback: albumFallback
+                )
+            )
+        }
+
+        var index = loadFolderIndex()
+        let candidatePaths = Set(candidates.map(\.path))
+
+        // Drop entries and artwork for files that were removed from the folder.
+        for removedPath in index.entries.keys where !candidatePaths.contains(removedPath) {
+            index.entries.removeValue(forKey: removedPath)
+            if let artworkURL = folderArtworkFileURL(for: folderSongID(forPath: removedPath)) {
+                try? fileManager.removeItem(at: artworkURL)
+            }
+        }
+
+        var reused: [(FolderCandidate, CachedFolderSong)] = []
+        var needsParsing: [FolderCandidate] = []
+
+        for candidate in candidates {
+            let artworkURL = folderArtworkFileURL(for: folderSongID(forPath: candidate.path))
+            let hasArtworkFile = artworkURL.map { fileManager.fileExists(atPath: $0.path) } ?? false
+            if let cached = index.entries[candidate.path],
+               cached.fileSize == candidate.fileSize,
+               abs(cached.modificationDate - candidate.modificationDate) < 0.001,
+               !(cached.hasArtwork && !hasArtworkFile) {
+                var record = cached
+                if abs(record.addedDate - candidate.addedDate) > 0.5 {
+                    record.addedDate = candidate.addedDate
+                    index.entries[candidate.path] = record
+                }
+                reused.append((candidate, record))
+            } else {
+                needsParsing.append(candidate)
+            }
+        }
+
+        var parsed: [String: CachedFolderSong] = [:]
+        if !needsParsing.isEmpty {
+            let queue = OperationQueue()
+            queue.maxConcurrentOperationCount = 4
+            queue.qualityOfService = .userInitiated
+            let group = DispatchGroup()
+            let results = FolderParseResults()
+
+            for candidate in needsParsing {
+                group.enter()
+                queue.addOperation {
+                    if let record = parseFolderCandidate(candidate) {
+                        results.set(record, for: candidate.path)
+                    }
+                    group.leave()
+                }
+            }
+            group.wait()
+            parsed = results.snapshot()
+
+            for candidate in needsParsing {
+                if let record = parsed[candidate.path] {
+                    index.entries[candidate.path] = record
+                } else {
+                    index.entries.removeValue(forKey: candidate.path)
+                    if let artworkURL = folderArtworkFileURL(for: folderSongID(forPath: candidate.path)) {
+                        try? fileManager.removeItem(at: artworkURL)
+                    }
+                }
+            }
+        }
+
+        saveFolderIndex(index)
+
+        var results: [Song] = []
+        results.reserveCapacity(reused.count + parsed.count)
+        for (candidate, record) in reused {
+            results.append(makeFolderSong(from: candidate, record: record))
+        }
+        for candidate in needsParsing {
+            if let record = parsed[candidate.path] {
+                results.append(makeFolderSong(from: candidate, record: record))
+            }
+        }
+
+        return results.sorted {
+            let byTitle = $0.title.localizedCaseInsensitiveCompare($1.title)
+            if byTitle == .orderedSame {
+                return $0.artistName.localizedCaseInsensitiveCompare($1.artistName) == .orderedAscending
+            }
+            return byTitle == .orderedAscending
+        }
+    }
+
+    private static let losslessAudioCodecs: Set<UInt32> = [
+        0x6C70636D, // lpcm
+        0x616C6163, // alac
+        0x666C6163, // flac
+        0x696E3234, // in24
+        0x696E3332, // in32
+        0x666C3332, // fl32
+        0x666C3634  // fl64
+    ]
+
+    private static func losslessAudioInfo(
+        _ asset: AVAsset,
+        fileExtension: String,
+        flacTags: FolderTags?
+    ) -> (isLossless: Bool, quality: String?) {
+        var sampleRate = flacTags?.sampleRate
+        var bitsPerSample = flacTags?.bitsPerSample
+        var codecName: String?
+        var detectedLossless: Bool?
+
+        if let track = asset.tracks(withMediaType: .audio).first,
+           let description = track.formatDescriptions.first {
+            let format = description as! CMFormatDescription
+            let subType = CMFormatDescriptionGetMediaSubType(format)
+            detectedLossless = losslessAudioCodecs.contains(subType)
+            codecName = losslessCodecName(for: subType)
+
+            if let asbdPointer = CMAudioFormatDescriptionGetStreamBasicDescription(format) {
+                let asbd = asbdPointer.pointee
+                if sampleRate == nil, asbd.mSampleRate > 0 {
+                    sampleRate = Int(asbd.mSampleRate.rounded())
+                }
+                if bitsPerSample == nil, asbd.mBitsPerChannel > 0 {
+                    bitsPerSample = Int(asbd.mBitsPerChannel)
+                }
+            }
+        }
+
+        let fallbackLosslessExtensions: Set<String> = ["flac", "wav", "wave", "aif", "aiff", "aifc"]
+        let isLossless = detectedLossless ?? fallbackLosslessExtensions.contains(fileExtension)
+        guard isLossless else { return (false, nil) }
+
+        if let bitsPerSample, bitsPerSample > 0, let sampleRate, sampleRate > 0 {
+            let khz = Double(sampleRate) / 1000.0
+            let rateText = abs(khz - khz.rounded()) < 0.05
+                ? String(format: "%.0f kHz", khz)
+                : String(format: "%.1f kHz", khz)
+            return (true, "\(bitsPerSample)-bit/\(rateText)")
+        }
+        return (true, codecName)
+    }
+
+    private static func losslessCodecName(for subType: UInt32) -> String? {
+        switch subType {
+        case 0x616C6163: return "ALAC"
+        case 0x666C6163: return "FLAC"
+        case 0x6C70636D, 0x696E3234, 0x696E3332, 0x666C3332, 0x666C3634: return "PCM"
+        default: return nil
+        }
+    }
+
+    private static func extractTrackNumber(from asset: AVAsset, flacTags: FolderTags?) -> Int {
+        if let track = flacTags?.trackNumber, track > 0 {
+            return track
+        }
+
+        let metadata = asset.metadata
+        for identifier in [AVMetadataIdentifier.iTunesMetadataTrackNumber, .id3MetadataTrackNumber] {
+            guard let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: identifier).first else {
+                continue
+            }
+            if let number = item.numberValue?.intValue, number > 0 {
+                return number
+            }
+            if let string = item.stringValue, let parsed = parseTrackNumberString(string) {
+                return parsed
+            }
+            if let data = item.dataValue, let parsed = parseTrackNumberData(data) {
+                return parsed
+            }
+        }
+        return 0
+    }
+
+    private static func parseTrackNumberString(_ raw: String) -> Int? {
+        let firstComponent = raw.split(separator: "/").first.map(String.init) ?? raw
+        let digits = firstComponent.filter { $0.isNumber }
+        guard !digits.isEmpty, let value = Int(digits), value > 0 else { return nil }
+        return value
+    }
+
+    private static func parseTrackNumberData(_ data: Data) -> Int? {
+        let bytes = [UInt8](data)
+        if bytes.count >= 4 {
+            let value = (Int(bytes[2]) << 8) | Int(bytes[3])
+            if value > 0, value < 1000 { return value }
+        }
+        if let string = String(data: data, encoding: .utf8) {
+            return parseTrackNumberString(string)
+        }
+        return nil
+    }
+
+    // MARK: Explicit metadata detection
+
+    private static func explicitFlag(
+        asset: AVAsset,
+        fileExtension: String,
+        flacTags: FolderTags?,
+        url: URL
+    ) -> Bool {
+        if let explicit = flacTags?.isExplicit {
+            return explicit
+        }
+
+        if let item = AVMetadataItem.metadataItems(
+            from: asset.metadata,
+            filteredByIdentifier: .iTunesMetadataContentRating
+        ).first {
+            if let number = item.numberValue?.intValue {
+                if number == 1 || number == 4 { return true }
+                if number == 0 || number == 2 { return false }
+            }
+            if let string = item.stringValue, let parsed = parseExplicitValue(string) {
+                return parsed
+            }
+            if let data = item.dataValue {
+                if let first = data.first {
+                    if first == 1 || first == 4 { return true }
+                    if first == 0 || first == 2 { return false }
+                }
+                if let string = String(data: data, encoding: .utf8),
+                   let parsed = parseExplicitValue(string) {
+                    return parsed
+                }
+            }
+        }
+
+        if fileExtension == "mp3", let parsed = parseID3Explicit(from: url) {
+            return parsed
+        }
+        return false
+    }
+
+    private static func parseExplicitValue(_ raw: String) -> Bool? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch value {
+        case "1", "4", "true", "yes", "explicit", "explicit content":
+            return true
+        case "0", "2", "false", "no", "clean", "none":
+            return false
+        default:
+            return nil
+        }
+    }
+
+    private static func parseID3Explicit(from url: URL) -> Bool? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+
+        guard let headerData = try? handle.read(upToCount: 10), headerData.count == 10 else {
+            return nil
+        }
+        let header = [UInt8](headerData)
+        guard header[0] == 0x49, header[1] == 0x44, header[2] == 0x33 else { return nil }
+
+        let major = Int(header[3])
+        let flags = header[5]
+        let tagSize = synchsafeValue(header, 6)
+        guard major >= 2, tagSize > 0, tagSize <= 8 * 1024 * 1024,
+              let tagData = try? handle.read(upToCount: tagSize) else {
+            return nil
+        }
+        let bytes = [UInt8](tagData)
+        var offset = 0
+
+        if flags & 0x40 != 0 {
+            guard offset + 4 <= bytes.count else { return nil }
+            if major == 4 {
+                let extSize = synchsafeValue(bytes, offset)
+                offset += max(extSize, 4)
+            } else {
+                let extSize = bigEndian32(bytes, offset)
+                offset += 4 + extSize
+            }
+        }
+
+        while offset + 6 <= bytes.count {
+            let idLength = major == 2 ? 3 : 4
+            let headerLength = major == 2 ? 6 : 10
+            guard offset + headerLength <= bytes.count else { break }
+
+            let idBytes = Array(bytes[offset..<(offset + idLength)])
+            if idBytes.allSatisfy({ $0 == 0 }) { break }
+            let id = String(bytes: idBytes, encoding: .ascii) ?? ""
+
+            let frameSize: Int
+            if major == 2 {
+                frameSize = (Int(bytes[offset + 3]) << 16)
+                    | (Int(bytes[offset + 4]) << 8)
+                    | Int(bytes[offset + 5])
+            } else if major == 4 {
+                frameSize = synchsafeValue(bytes, offset + 4)
+            } else {
+                frameSize = bigEndian32(bytes, offset + 4)
+            }
+            guard frameSize > 0, offset + headerLength + frameSize <= bytes.count else { break }
+
+            if id == "TXXX" || id == "TXX" {
+                let start = offset + headerLength
+                let payload = Array(bytes[start..<(start + frameSize)])
+                if let (description, value) = parseID3UserText(payload) {
+                    let key = description.uppercased()
+                    if key.contains("ITUNESADVISORY") || key.contains("CONTENTADVISORY") || key.contains("EXPLICIT"),
+                       let parsed = parseExplicitValue(value) {
+                        return parsed
+                    }
+                }
+            }
+            offset += headerLength + frameSize
+        }
+        return nil
+    }
+
+    private static func synchsafeValue(_ bytes: [UInt8], _ offset: Int) -> Int {
+        guard offset + 3 < bytes.count else { return 0 }
+        return ((Int(bytes[offset]) & 0x7F) << 21)
+            | ((Int(bytes[offset + 1]) & 0x7F) << 14)
+            | ((Int(bytes[offset + 2]) & 0x7F) << 7)
+            | (Int(bytes[offset + 3]) & 0x7F)
+    }
+
+    private static func bigEndian32(_ bytes: [UInt8], _ offset: Int) -> Int {
+        guard offset + 3 < bytes.count else { return 0 }
+        return (Int(bytes[offset]) << 24)
+            | (Int(bytes[offset + 1]) << 16)
+            | (Int(bytes[offset + 2]) << 8)
+            | Int(bytes[offset + 3])
+    }
+
+    private static func parseID3UserText(_ bytes: [UInt8]) -> (String, String)? {
+        guard let encoding = bytes.first, bytes.count > 1 else { return nil }
+        let unit = (encoding == 1 || encoding == 2) ? 2 : 1
+        let start = 1
+        var position = start
+
+        while position + unit <= bytes.count {
+            if unit == 1 {
+                if bytes[position] == 0 { break }
+            } else if bytes[position] == 0 && bytes[position + 1] == 0 {
+                break
+            }
+            position += unit
+        }
+        guard position + unit <= bytes.count else { return nil }
+
+        let descriptionBytes = Array(bytes[start..<position])
+        position += unit
+        let valueBytes = position < bytes.count ? Array(bytes[position...]) : []
+
+        let description = decodeID3Text(descriptionBytes, encoding: encoding) ?? ""
+        let value = decodeID3Text(valueBytes, encoding: encoding) ?? ""
+        return (description, value)
+    }
+
+    private static func decodeID3Text(_ bytes: [UInt8], encoding: UInt8) -> String? {
+        let data = Data(bytes)
+        switch encoding {
+        case 0:
+            return String(data: data, encoding: .isoLatin1)
+        case 1:
+            return String(data: data, encoding: .utf16)
+        case 2:
+            return String(data: data, encoding: .utf16BigEndian)
+        case 3:
+            return String(data: data, encoding: .utf8)
+        default:
+            return String(data: data, encoding: .utf8)
+        }
+    }
+
+    // MARK: FLAC metadata fallback
+
+    /// AVFoundation's common metadata does not always expose FLAC Vorbis comments or
+    /// embedded pictures, so read the FLAC metadata blocks directly as a fallback.
+    private static func readFLACTags(from url: URL) -> FolderTags? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+
+        guard let magic = try? handle.read(upToCount: 4), magic == Data("fLaC".utf8) else {
+            return nil
+        }
+
+        var tags = FolderTags()
+        var foundFrontCover = false
+
+        while true {
+            guard let header = try? handle.read(upToCount: 4), header.count == 4 else { break }
+            let bytes = [UInt8](header)
+            let isLast = (bytes[0] & 0x80) != 0
+            let type = bytes[0] & 0x7F
+            let length = (Int(bytes[1]) << 16) | (Int(bytes[2]) << 8) | Int(bytes[3])
+
+            if type == 0, let block = try? handle.read(upToCount: length), block.count == length {
+                parseFLACStreamInfo(block, into: &tags)
+            } else if type == 4, let block = try? handle.read(upToCount: length), block.count == length {
+                parseVorbisComments(block, into: &tags)
+            } else if type == 6, let block = try? handle.read(upToCount: length), block.count == length {
+                if let picture = parseFLACPicture(block, isFrontCover: &foundFrontCover) {
+                    tags.artwork = picture
+                }
+            } else {
+                let nextOffset = handle.offsetInFile + UInt64(length)
+                guard (try? handle.seek(toOffset: nextOffset)) != nil else { break }
+            }
+
+            if isLast { break }
+        }
+        return tags
+    }
+
+    private static func parseFLACStreamInfo(_ block: Data, into tags: inout FolderTags) {
+        guard block.count >= 14 else { return }
+        let base = block.startIndex
+        let b10 = Int(block[base + 10])
+        let b11 = Int(block[base + 11])
+        let b12 = Int(block[base + 12])
+        let b13 = Int(block[base + 13])
+        let sampleRate = (b10 << 12) | (b11 << 4) | (b12 >> 4)
+        let bitsPerSample = (((b12 & 0x01) << 4) | (b13 >> 4)) + 1
+        if sampleRate > 0 { tags.sampleRate = sampleRate }
+        if bitsPerSample > 0 { tags.bitsPerSample = bitsPerSample }
+    }
+
+    private static func readUInt32LE(_ data: Data, at offset: Int) -> Int? {
+        guard offset >= 0, offset + 4 <= data.count else { return nil }
+        let base = data.startIndex + offset
+        let b0 = Int(data[base])
+        let b1 = Int(data[base + 1])
+        let b2 = Int(data[base + 2])
+        let b3 = Int(data[base + 3])
+        return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+    }
+
+    private static func readUInt32BE(_ data: Data, at offset: Int) -> Int? {
+        guard offset >= 0, offset + 4 <= data.count else { return nil }
+        let base = data.startIndex + offset
+        let b0 = Int(data[base])
+        let b1 = Int(data[base + 1])
+        let b2 = Int(data[base + 2])
+        let b3 = Int(data[base + 3])
+        return (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+    }
+
+    private static func parseVorbisComments(_ block: Data, into tags: inout FolderTags) {
+        var offset = 0
+        guard let vendorLength = readUInt32LE(block, at: offset) else { return }
+        offset += 4
+        guard offset + vendorLength <= block.count else { return }
+        offset += vendorLength
+        guard let commentCount = readUInt32LE(block, at: offset) else { return }
+        offset += 4
+
+        for _ in 0..<min(commentCount, 256) {
+            guard let length = readUInt32LE(block, at: offset) else { return }
+            offset += 4
+            guard length >= 0, offset + length <= block.count else { return }
+            let start = block.startIndex + offset
+            let raw = block.subdata(in: start..<(start + length))
+            offset += length
+
+            guard let comment = String(data: raw, encoding: .utf8),
+                  let equalsIndex = comment.firstIndex(of: "=") else { continue }
+            let key = comment[..<equalsIndex].uppercased()
+            let value = String(comment[comment.index(after: equalsIndex)...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
+
+            switch key {
+            case "TITLE":
+                if tags.title == nil { tags.title = value }
+            case "ARTIST":
+                if tags.artist == nil { tags.artist = value }
+            case "ALBUM":
+                if tags.album == nil { tags.album = value }
+            case "TRACKNUMBER":
+                if tags.trackNumber == nil {
+                    tags.trackNumber = Int(value.split(separator: "/").first ?? "")
+                }
+            case "SYNLYRICS", "SYNCEDLYRICS", "SYNCLYRICS":
+                if tags.syncedLyrics == nil { tags.syncedLyrics = value }
+            case "LYRICS", "UNSYNCEDLYRICS":
+                if tags.lyrics == nil { tags.lyrics = value }
+            case "ITUNESADVISORY", "CONTENTADVISORY", "EXPLICIT":
+                if let explicit = parseExplicitValue(value) {
+                    if explicit { tags.isExplicit = true }
+                    else if tags.isExplicit == nil { tags.isExplicit = false }
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    private static func parseFLACPicture(_ block: Data, isFrontCover: inout Bool) -> Data? {
+        var offset = 0
+        guard let pictureType = readUInt32BE(block, at: offset) else { return nil }
+        offset += 4
+        if pictureType != 3 && isFrontCover { return nil }
+
+        guard let mimeLength = readUInt32BE(block, at: offset) else { return nil }
+        offset += 4
+        guard mimeLength >= 0, offset + mimeLength <= block.count else { return nil }
+        offset += mimeLength
+
+        guard let descriptionLength = readUInt32BE(block, at: offset) else { return nil }
+        offset += 4
+        guard descriptionLength >= 0, offset + descriptionLength <= block.count else { return nil }
+        offset += descriptionLength
+
+        // Width, height, color depth, indexed colors.
+        guard offset + 16 <= block.count else { return nil }
+        offset += 16
+
+        guard let dataLength = readUInt32BE(block, at: offset) else { return nil }
+        offset += 4
+        guard dataLength > 0, offset + dataLength <= block.count else { return nil }
+
+        let start = block.startIndex + offset
+        let picture = block.subdata(in: start..<(start + dataLength))
+        if pictureType == 3 { isFrontCover = true }
+        return picture
+    }
+
+    private static func extractEmbeddedLyrics(from asset: AVAsset, flacTags: FolderTags?) -> String? {
+        // Prefer timed/synced lyrics when a file embeds both plain and synced fields.
+        if let synced = normalizedLyrics(flacTags?.syncedLyrics) {
+            return synced
+        }
+        if let flacLyrics = normalizedLyrics(flacTags?.lyrics) {
+            return flacLyrics
+        }
+
+        let identifiers: [AVMetadataIdentifier] = [
+            .iTunesMetadataLyrics,
+            .id3MetadataUnsynchronizedLyric
+        ]
+        let metadata = asset.metadata
+
+        for identifier in identifiers {
+            guard let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: identifier).first else {
+                continue
+            }
+            if let text = normalizedLyrics(item.stringValue) {
+                return text
+            }
+            if let data = item.dataValue, let decoded = decodeID3LyricsData(data),
+               let text = normalizedLyrics(decoded) {
+                return text
+            }
+        }
+        return nil
+    }
+
+    private static func normalizedLyrics(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let normalized = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\0", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    private static func decodeID3LyricsData(_ data: Data) -> String? {
+        guard data.count > 4 else { return nil }
+        let base = data.startIndex
+        let encoding = data[base]
+        var offset = 4 // encoding byte + 3-byte language code
+
+        let terminator: [UInt8]
+        let unit: Int
+        switch encoding {
+        case 1, 2:
+            terminator = [0, 0]
+            unit = 2
+        default:
+            terminator = [0]
+            unit = 1
+        }
+
+        while offset + unit <= data.count {
+            let slice = data[(base + offset)..<(base + offset + unit)]
+            if Array(slice) == terminator {
+                offset += unit
+                break
+            }
+            offset += unit
+        }
+        guard base + offset < data.endIndex else { return nil }
+
+        let payload = data.subdata(in: (base + offset)..<data.endIndex)
+        switch encoding {
+        case 0:
+            return String(data: payload, encoding: .isoLatin1)
+        case 1:
+            return String(data: payload, encoding: .utf16)
+        case 2:
+            return String(data: payload, encoding: .utf16BigEndian)
+        case 3:
+            return String(data: payload, encoding: .utf8)
+        default:
+            return String(data: payload, encoding: .utf8)
+        }
+    }
+
+    /// Downsamples embedded folder artwork once during scanning so song models do
+    /// not retain full-resolution cover images in memory.
+    private static func compressedArtworkData(_ data: Data?, maxDimension: CGFloat = 1024) -> Data? {
+        guard let data, let image = UIImage(data: data) else { return nil }
+        let width = max(image.size.width, 1)
+        let height = max(image.size.height, 1)
+        let scale = min(1, maxDimension / max(width, height))
+        let target = CGSize(
+            width: max(1, (width * scale).rounded()),
+            height: max(1, (height * scale).rounded())
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: target, format: format)
+        let resized = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        return resized.jpegData(compressionQuality: 0.86)
+    }
+
+    private static func fetchPlaylists() -> [Playlist] {
+        let collections = MPMediaQuery.playlists().collections ?? []
+        var seen = Set<MPMediaEntityPersistentID>()
+        var result: [Playlist] = []
+
+        for collection in collections {
+            guard let mediaPlaylist = collection as? MPMediaPlaylist else { continue }
+            let songs = collection.items
+                .filter { $0.playbackDuration > 0 }
+                .map { Song(mediaItem: $0) }
+            guard !songs.isEmpty else { continue }
+
+            let title = displayString(mediaPlaylist.name, fallback: "Playlist")
+            let rawID = mediaPlaylist.persistentID
+            let id = rawID != 0 ? rawID : syntheticMediaID("playlist|\(title.lowercased())")
+            guard seen.insert(id).inserted else { continue }
+
+            result.append(
+                Playlist(
+                    id: id,
+                    title: title,
+                    artworkItem: songs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem,
+                    songs: songs,
+                    artworkFileURL: nil,
+                    isCustom: false,
+                    dateAddedOverride: nil
+                )
+            )
+        }
+
+        return result.sorted {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+    }
+}

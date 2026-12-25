@@ -1,0 +1,77 @@
+name: iOS Simulator Build
+
+# Manual-only: run from Actions -> "iOS Simulator Build" -> Run workflow
+# when a simulator screenshot/build is actually needed.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project kHzLite.xcodeproj \
+            -scheme kHzLite \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Pick an available iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime in sorted([k for k in data if "iOS" in k], reverse=True):
+              for device in data[runtime]:
+                  if device.get("isAvailable") and "iPhone" in device.get("name", ""):
+                      print(device["udid"])
+                      raise SystemExit
+          raise SystemExit("No available iPhone simulator found")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Using simulator $UDID"
+
+      - name: Boot, install, launch, screenshot
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+          APP_PATH=$(find "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP_PATH"
+          echo "APP_PATH=$APP_PATH"
+
+          xcrun simctl install "$UDID" "$APP_PATH"
+          xcrun simctl launch "$UDID" com.khzlite.app
+          sleep 4
+
+          mkdir -p artifacts
+          xcrun simctl io "$UDID" screenshot artifacts/albums.png
+          cp -R "$APP_PATH" artifacts/
+          cd artifacts
+          zip -qry kHzLite-simulator-app.zip "$(basename "$APP_PATH")"
+          ls -lh
+
+      - name: Upload simulator build and screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: kHzLite-simulator
+          path: |
+            artifacts/albums.png
+            artifacts/kHzLite-simulator-app.zip
+          if-no-files-found: error
