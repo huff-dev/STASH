@@ -266,7 +266,7 @@ private struct TapOnlyButtonBody: View {
 // MARK: - Limited pull-down overscroll
 
 private var stashOverscrollObservationKey: UInt8 = 0
-private let stashMaxPullDownDistance: CGFloat = 40
+private let stashMaxPullDownDistance: CGFloat = 10
 
 /// Observes every app scroll view and caps its top overscroll so dragging down
 /// still gives a small bounce, but not the full rubber-band/refresh distance.
