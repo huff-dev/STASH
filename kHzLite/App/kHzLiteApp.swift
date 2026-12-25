@@ -8,7 +8,7 @@ struct kHzLiteApp: App {
     @State private var router = AppRouter()
 
     init() {
-        UIScrollView.disableBounceGlobally()
+        UIScrollView.limitPullDownOverscrollGlobally()
     }
 
     var body: some Scene {

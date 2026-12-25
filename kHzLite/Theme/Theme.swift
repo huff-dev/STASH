@@ -263,7 +263,51 @@ private struct TapOnlyButtonBody: View {
     }
 }
 
-// MARK: - Scroll bounce
+// MARK: - Limited pull-down overscroll
+
+private var stashOverscrollObservationKey: UInt8 = 0
+private let stashMaxPullDownDistance: CGFloat = 40
+
+/// Observes every app scroll view and caps its top overscroll so dragging down
+/// still gives a small bounce, but not the full rubber-band/refresh distance.
+private final class ScrollOverscrollLimiter: NSObject {
+    static let shared = ScrollOverscrollLimiter()
+    private var isClamping = false
+
+    func attach(to scrollView: UIScrollView) {
+        guard objc_getAssociatedObject(scrollView, &stashOverscrollObservationKey) == nil else { return }
+        objc_setAssociatedObject(
+            scrollView,
+            &stashOverscrollObservationKey,
+            NSNumber(value: true),
+            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+        )
+        scrollView.addObserver(self, forKeyPath: "contentOffset", options: [.new], context: nil)
+    }
+
+    override func observeValue(
+        forKeyPath keyPath: String?,
+        of object: Any?,
+        change: [NSKeyValueChangeKey: Any]?,
+        context: UnsafeMutableRawPointer?
+    ) {
+        guard
+            keyPath == "contentOffset",
+            !isClamping,
+            let scrollView = object as? UIScrollView
+        else { return }
+
+        let restingTop = -scrollView.adjustedContentInset.top
+        let minimumY = restingTop - stashMaxPullDownDistance
+        guard scrollView.contentOffset.y < minimumY else { return }
+
+        var clamped = scrollView.contentOffset
+        clamped.y = minimumY
+        isClamping = true
+        scrollView.setContentOffset(clamped, animated: false)
+        isClamping = false
+    }
+}
 
 private typealias ScrollViewDidMoveToWindowIMP = @convention(c) (AnyObject, Selector) -> Void
 
@@ -273,13 +317,11 @@ private let stashScrollViewDidMoveToWindow: ScrollViewDidMoveToWindowIMP = { obj
        let superImplementation = class_getMethodImplementation(superclass, selector) {
         unsafeBitCast(superImplementation, to: ScrollViewDidMoveToWindowIMP.self)(object, selector)
     }
-    scrollView.bounces = false
-    scrollView.alwaysBounceVertical = false
-    scrollView.alwaysBounceHorizontal = false
+    ScrollOverscrollLimiter.shared.attach(to: scrollView)
 }
 
 extension UIScrollView {
-    private static let installBounceOverride: Void = {
+    private static let installOverscrollLimiter: Void = {
         let selector = #selector(UIView.didMoveToWindow)
         guard let superMethod = class_getInstanceMethod(UIView.self, selector) else { return }
         class_replaceMethod(
@@ -290,9 +332,9 @@ extension UIScrollView {
         )
     }()
 
-    /// Stops every scroll view in the app from rubber-banding or showing a
-    /// pull-down refresh motion at the top of a page.
-    static func disableBounceGlobally() {
-        _ = installBounceOverride
+    /// Reduces top pull-down bounce to `stashMaxPullDownDistance` on all app
+    /// scroll views instead of disabling bounce completely.
+    static func limitPullDownOverscrollGlobally() {
+        _ = installOverscrollLimiter
     }
 }
