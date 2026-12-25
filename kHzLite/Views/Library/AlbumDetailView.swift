@@ -9,6 +9,7 @@ struct AlbumDetailView: View {
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
     @State private var showsCompactTitle = false
+    @State private var pullDistance: CGFloat = 0
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -28,7 +29,11 @@ struct AlbumDetailView: View {
             Theme.background.ignoresSafeArea()
 
             if let album {
-                AlbumDetailArtworkBackground(album: album)
+                AlbumDetailArtworkBackground(
+                    album: album,
+                    topInset: topInset,
+                    pullDistance: pullDistance
+                )
                     .frame(height: 448 + topInset)
                     .ignoresSafeArea(edges: .top)
 
@@ -69,6 +74,10 @@ struct AlbumDetailView: View {
                     let collapsed = offset > 250
                     if collapsed != showsCompactTitle {
                         showsCompactTitle = collapsed
+                    }
+                    let distance = max(0, -offset)
+                    if abs(distance - pullDistance) > 0.5 {
+                        pullDistance = distance
                     }
                 }
 
@@ -233,6 +242,15 @@ struct AlbumDetailView: View {
 /// Pinned full-bleed album artwork layer behind the album detail ScrollView.
 private struct AlbumDetailArtworkBackground: View {
     let album: Album
+    let topInset: CGFloat
+    let pullDistance: CGFloat
+
+    /// Same pull-down zoom used by the Home slideshow artwork.
+    private var pullZoomScale: CGFloat {
+        guard pullDistance > 0 else { return 1 }
+        let height = max(448 + topInset, 1)
+        return 1 + min(pullDistance / height, 0.22)
+    }
 
     var body: some View {
         ZStack {
@@ -243,6 +261,8 @@ private struct AlbumDetailArtworkBackground: View {
                 localID: album.id,
                 localArtworkURL: album.artworkFileURL
             )
+            .scaleEffect(pullZoomScale, anchor: .top)
+            .offset(y: -pullDistance)
         }
         .allowsHitTesting(false)
     }
