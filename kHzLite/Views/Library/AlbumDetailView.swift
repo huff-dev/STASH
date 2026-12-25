@@ -1,6 +1,7 @@
 import SwiftUI
+import UIKit
 
-/// Album detail from the user's Apple Music library.
+/// Album detail with a pinned full-bleed artwork hero like the Home slideshow.
 struct AlbumDetailView: View {
     let albumID: UInt64
 
@@ -11,54 +12,57 @@ struct AlbumDetailView: View {
 
     private var album: Album? { library.album(id: albumID) }
 
+    @MainActor
+    private var topSafeAreaInset: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
-        ZStack {
+        let topInset = topSafeAreaInset
+
+        ZStack(alignment: .top) {
             Theme.background.ignoresSafeArea()
 
             if let album {
+                AlbumDetailArtworkBackground(album: album)
+                    .frame(height: 448 + topInset)
+                    .ignoresSafeArea(edges: .top)
+
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        header(album)
+                        albumHero(album)
+                            .frame(height: 448 + topInset)
 
-                        PlayShuffleRow(
-                            onPlay: { player.playAll(album.songs) },
-                            onShuffle: { player.playAll(album.songs, shuffled: true) }
-                        )
-                        .padding(.top, 18)
+                        VStack(alignment: .leading, spacing: 0) {
+                            PlayShuffleRow(
+                                onPlay: { player.playAll(album.songs) },
+                                onShuffle: { player.playAll(album.songs, shuffled: true) }
+                            )
+                            .padding(.top, 18)
 
-                        SongList(
-                            songs: album.songs,
-                            showsAppleMusicBadge: false,
-                            showsTrackNumber: true
-                        ) { song in
-                            player.play(song, from: album.songs)
+                            SongList(
+                                songs: album.songs,
+                                showsAppleMusicBadge: false,
+                                showsTrackNumber: true,
+                                playlistID: nil
+                            ) { song in
+                                player.play(song, from: album.songs)
+                            }
+                            .padding(.top, 14)
+
+                            footer(album)
                         }
-                        .padding(.top, 14)
-
-                        footer(album)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.background)
                     }
                 }
+                .ignoresSafeArea(edges: .top)
                 .scrollIndicators(.hidden)
                 .floatingBarInset()
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    ScreenTopBar(
-                        onBack: { router.pop() },
-                        title: album.title,
-                        showsCompactTitle: showsCompactTitle
-                    ) {
-                        CapsuleActionBar {
-                            Menu {
-                                albumMenu(album)
-                            } label: {
-                                BarIconLabel(systemName: "ellipsis")
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Album options")
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    // Fully transparent header background on the single album page.
-                }
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top
                 } action: { _, offset in
@@ -67,6 +71,23 @@ struct AlbumDetailView: View {
                         showsCompactTitle = collapsed
                     }
                 }
+
+                ScreenTopBar(
+                    onBack: { router.pop() },
+                    title: album.title,
+                    showsCompactTitle: showsCompactTitle
+                ) {
+                    CapsuleActionBar {
+                        Menu {
+                            albumMenu(album)
+                        } label: {
+                            BarIconLabel(systemName: "ellipsis")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Album options")
+                    }
+                }
+                .frame(maxWidth: .infinity)
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
@@ -77,33 +98,35 @@ struct AlbumDetailView: View {
         .hideSystemNavigationBar()
     }
 
-    private func header(_ album: Album) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(
-                item: album.artworkItem,
-                cornerRadius: 16,
-                pixelSize: 640,
-                localArtworkData: album.artworkData,
-                localID: album.id,
-                localArtworkURL: album.artworkFileURL
+    /// Scrolling hero overlay: the same bottom fade and caption treatment as the
+    /// Home slideshow, leaving the artwork itself pinned behind the ScrollView.
+    private func albumHero(_ album: Album) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .clear, location: 0.40),
+                    .init(color: Theme.background.opacity(0.30), location: 0.60),
+                    .init(color: Theme.background.opacity(0.84), location: 0.84),
+                    .init(color: Theme.background, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
             )
-                .frame(width: 236, height: 236)
-                .overlay(alignment: .topTrailing) {
+            .allowsHitTesting(false)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
                     if album.source == .appleMusic {
                         AppleMusicBadge()
-                            .padding(6)
                     } else {
                         StashFolderBadge(showsAppIcon: true)
-                            .padding(6)
                     }
                 }
-                .shadow(color: .black.opacity(0.52), radius: 26, x: 0, y: 14)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+                .padding(.bottom, 5)
 
-            VStack(alignment: .leading, spacing: 5) {
                 Text(album.title)
-                    .font(Theme.font(26, weight: .bold))
+                    .font(Theme.font(24, weight: .bold))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
@@ -114,7 +137,7 @@ struct AlbumDetailView: View {
                     }
                 } label: {
                     Text(album.artistName)
-                        .font(Theme.font(20, weight: .regular))
+                        .font(Theme.font(15, weight: .regular))
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
                 }
@@ -124,26 +147,28 @@ struct AlbumDetailView: View {
                 HStack(spacing: 6) {
                     Text(album.genre)
                     if let year = album.year {
-                        Text("·")
+                        Text("•")
                         Text(String(year))
                     }
                     if album.isExplicit {
-                        Text("·")
+                        Text("•")
                         ExplicitBadge()
                     }
                 }
-                .font(Theme.font(14, weight: .medium))
+                .font(Theme.font(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
+                .padding(.top, 3)
 
-                Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") · \(album.totalDuration.compactDuration)")
-                    .font(Theme.font(14, weight: .regular))
+                Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
+                    .font(Theme.font(13, weight: .regular))
                     .foregroundStyle(Theme.secondaryText)
-                    .padding(.top, 2)
+                    .padding(.top, 1)
             }
             .padding(.horizontal, Theme.horizontalPadding)
-            .padding(.top, 22)
+            .padding(.bottom, 14)
             .collapsingLargeTitle(showsCompactTitle)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 
     private func footer(_ album: Album) -> some View {
@@ -202,5 +227,23 @@ struct AlbumDetailView: View {
                 Label("Go to Artist", systemImage: "music.mic")
             }
         }
+    }
+}
+
+/// Pinned full-bleed album artwork layer behind the album detail ScrollView.
+private struct AlbumDetailArtworkBackground: View {
+    let album: Album
+
+    var body: some View {
+        ZStack {
+            Theme.background
+            FillArtworkView(
+                item: album.artworkItem,
+                localArtworkData: album.artworkData,
+                localID: album.id,
+                localArtworkURL: album.artworkFileURL
+            )
+        }
+        .allowsHitTesting(false)
     }
 }
