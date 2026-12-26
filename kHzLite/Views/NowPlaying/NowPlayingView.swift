@@ -194,9 +194,9 @@ struct NowPlayingView: View {
                 library.toggleFavorite(song)
             } label: {
                 Image(systemName: favorite ? "star.fill" : "star")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(favorite ? Color.yellow : Color.white)
-                    .frame(width: 26, height: 44)
+                    .frame(width: 24, height: 40)
                     .contentShape(Rectangle())
             }
             .buttonStyle(TapOnlyButtonStyle())
@@ -206,9 +206,9 @@ struct NowPlayingView: View {
                 nowPlayingMenu(song: song, favorite: favorite)
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 21, weight: .bold))
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(.white)
-                    .frame(width: 26, height: 44)
+                    .frame(width: 24, height: 40)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
