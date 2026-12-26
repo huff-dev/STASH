@@ -90,6 +90,7 @@ private struct HomeContent: View {
                     .padding(.bottom, 28)
                     .background(Theme.background)
                 }
+                .limitBottomOverscroll()
             }
             .ignoresSafeArea(edges: .top)
             .scrollIndicators(.hidden)

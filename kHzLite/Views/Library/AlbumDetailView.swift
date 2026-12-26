@@ -70,6 +70,7 @@ struct AlbumDetailView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.background)
                         }
+                        .limitBottomOverscroll()
                     }
                     .scrollIndicators(.hidden)
                     .floatingBarInset()
