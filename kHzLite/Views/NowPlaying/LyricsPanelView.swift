@@ -233,10 +233,6 @@ private struct SyncedLyricsView: View {
 
     @State private var activeLineIndex: Int?
     @State private var clockState = LyricClockState()
-    // Stable high-frequency publisher: recreating it on every SwiftUI body
-    // evaluation would cancel pending updates. 60 Hz keeps line transitions
-    // within a frame or two of their timestamps.
-    private static let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     init(lyrics: String) {
         let parsed = LyricsParser.parse(lyrics)
@@ -330,24 +326,24 @@ private struct SyncedLyricsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
+            player.refreshPlaybackClock()
             updateActiveLine(animated: false)
         }
-        .onReceive(Self.timer) { _ in
+        .onChange(of: player.lyricElapsed) { _, _ in
             updateActiveLine(animated: true)
         }
-        .onChange(of: player.currentTime) { _, _ in
-            updateActiveLine(animated: false)
-        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            player.refreshPlaybackClock()
             updateActiveLine(animated: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            player.refreshPlaybackClock()
             updateActiveLine(animated: false)
         }
     }
 
     private func updateActiveLine(animated: Bool) {
-        let time = player.livePlaybackTime
+        let time = player.lyricElapsed
         let previousTime = clockState.lastTime
         clockState.lastTime = time
 
