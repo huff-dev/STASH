@@ -107,23 +107,8 @@ struct PlaylistsView: View {
                             EmptyStateView(
                                 systemName: "music.note.list",
                                 title: "No Playlists",
-                                message: "Create a Stash playlist with the + button, or add playlists in Apple Music.",
-                                actionTitle: "Open Apple Music"
-                            ) {
-                                openMusicApp()
-                            }
-
-                            Button {
-                                library.loadLibrary()
-                            } label: {
-                                Text("Refresh Library")
-                                    .font(Theme.font(16, weight: .semibold))
-                                    .padding(.horizontal, 24)
-                                    .frame(height: 42)
-                                    .background { Capsule().fill(Color(uiColor: .secondarySystemBackground)) }
-                            }
-                            .buttonStyle(PressableButtonStyle())
-                            .frame(maxWidth: .infinity)
+                                message: "Create a Stash playlist with the + button, or add playlists in Apple Music."
+                            )
                         } else {
                             EmptyStateView(
                                 systemName: "magnifyingglass",
