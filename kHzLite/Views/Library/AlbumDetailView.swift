@@ -43,8 +43,6 @@ struct AlbumDetailView: View {
                     .frame(height: 448 + topInset)
                     .frame(maxWidth: .infinity, alignment: .top)
 
-                    HeroArtworkBottomMask(heroHeight: 448 + topInset)
-
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             albumHero(album)
@@ -70,7 +68,10 @@ struct AlbumDetailView: View {
                                 footer(album)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.background)
+                            .background(alignment: .top) {
+                                Theme.background
+                                    .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
+                            }
                         }
                     }
                     .scrollIndicators(.hidden)

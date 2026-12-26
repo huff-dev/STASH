@@ -262,33 +262,3 @@ private struct TapOnlyButtonBody: View {
             .accessibilityAddTraits(.isButton)
     }
 }
-
-// MARK: - Hero artwork bottom mask
-
-/// Keeps pinned hero artwork visible only in the top hero region. A fixed opaque
-/// layer above the artwork (but below the ScrollView) covers the rest of the screen,
-/// so bottom rubber-band overscroll can never reveal the artwork's lower edge.
-struct HeroArtworkBottomMask: View {
-    let heroHeight: CGFloat
-    var fadeHeight: CGFloat = 96
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                Color.clear
-                LinearGradient(
-                    colors: [Theme.background.opacity(0), Theme.background],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: fadeHeight)
-            }
-            .frame(height: heroHeight)
-
-            Theme.background
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-}

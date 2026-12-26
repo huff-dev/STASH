@@ -63,8 +63,6 @@ private struct HomeContent: View {
             .frame(height: 448 + topInset)
             .ignoresSafeArea(edges: .top)
 
-            HeroArtworkBottomMask(heroHeight: 448 + topInset)
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     AlbumSlideshowHeader(
@@ -90,7 +88,10 @@ private struct HomeContent: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 28)
-                    .background(Theme.background)
+                    .background(alignment: .top) {
+                        Theme.background
+                            .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
+                    }
                 }
             }
             .ignoresSafeArea(edges: .top)
