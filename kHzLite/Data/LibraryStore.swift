@@ -915,8 +915,8 @@ final class LibraryStore {
         guard let url = folderIndexURL(),
               let data = try? Data(contentsOf: url),
               let index = try? JSONDecoder().decode(FolderIndex.self, from: data),
-              index.version == 6 else {
-            return FolderIndex(version: 6, entries: [:])
+              index.version == 7 else {
+            return FolderIndex(version: 7, entries: [:])
         }
         return index
     }
@@ -1788,7 +1788,7 @@ final class LibraryStore {
 
     /// Downsamples embedded folder artwork once during scanning so song models do
     /// not retain full-resolution cover images in memory.
-    private static func compressedArtworkData(_ data: Data?, maxDimension: CGFloat = 1024) -> Data? {
+    private static func compressedArtworkData(_ data: Data?, maxDimension: CGFloat = 2200) -> Data? {
         guard let data, let image = UIImage(data: data) else { return nil }
         let width = max(image.size.width, 1)
         let height = max(image.size.height, 1)

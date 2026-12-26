@@ -18,7 +18,7 @@ struct FullBleedArtworkBackground: View {
     @EnvironmentObject private var dragState: NowPlayingDragState
     private let lowerColor = Color.black
 
-    private static let fallbackSizes: [CGFloat] = [1200, 640, 600, 420, 110]
+    private static let fallbackSizes: [CGFloat] = [1600, 1200, 640, 600, 420, 110]
 
     init(
         item: MPMediaItem?,
@@ -34,18 +34,18 @@ struct FullBleedArtworkBackground: View {
             _image = State(initialValue: ArtworkLoader.shared.cachedImage(
                 localFileURL: localArtworkURL,
                 id: localID,
-                pixelSize: 1600
+                pixelSize: 2200
             ))
         } else if localArtworkData != nil {
             _image = State(initialValue: ArtworkLoader.shared.cachedImage(
                 localData: localArtworkData,
                 id: localID,
-                pixelSize: 1600
+                pixelSize: 2200
             ))
         } else {
             _image = State(initialValue: ArtworkLoader.shared.cachedImage(
                 for: item,
-                pixelSize: 1600,
+                pixelSize: 2200,
                 fallbackSizes: Self.fallbackSizes
             ))
         }
@@ -98,13 +98,13 @@ struct FullBleedArtworkBackground: View {
                 image = ArtworkLoader.shared.cachedImage(
                     localFileURL: localArtworkURL,
                     id: localID,
-                    pixelSize: 1600
+                    pixelSize: 2200
                 )
                 guard !Task.isCancelled, image == nil else { return }
                 let loaded = await ArtworkLoader.shared.image(
                     localFileURL: localArtworkURL,
                     id: localID,
-                    pixelSize: 1600
+                    pixelSize: 2200
                 )
                 guard !Task.isCancelled else { return }
                 if let loaded {
@@ -116,13 +116,13 @@ struct FullBleedArtworkBackground: View {
                 image = ArtworkLoader.shared.cachedImage(
                     localData: localArtworkData,
                     id: localID,
-                    pixelSize: 1600
+                    pixelSize: 2200
                 )
                 guard !Task.isCancelled, image == nil else { return }
                 let loaded = await ArtworkLoader.shared.image(
                     localData: localArtworkData,
                     id: localID,
-                    pixelSize: 1600
+                    pixelSize: 2200
                 )
                 guard !Task.isCancelled else { return }
                 if let loaded {
@@ -131,19 +131,19 @@ struct FullBleedArtworkBackground: View {
                 return
             }
 
-            if let exact = ArtworkLoader.shared.cachedImage(for: item, pixelSize: 1600) {
+            if let exact = ArtworkLoader.shared.cachedImage(for: item, pixelSize: 2200) {
                 image = exact
                 return
             }
             if image == nil {
                 image = ArtworkLoader.shared.cachedImage(
                     for: item,
-                    pixelSize: 1600,
+                    pixelSize: 2200,
                     fallbackSizes: Self.fallbackSizes
                 )
             }
             guard !Task.isCancelled else { return }
-            let loaded = await ArtworkLoader.shared.image(for: item, pixelSize: 1600)
+            let loaded = await ArtworkLoader.shared.image(for: item, pixelSize: 2200)
             guard !Task.isCancelled else { return }
             if let loaded {
                 image = loaded

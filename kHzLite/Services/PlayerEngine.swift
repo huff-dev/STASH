@@ -1107,7 +1107,7 @@ final class PlayerEngine {
     private func preloadArtwork(for song: Song) {
         guard song.source == .appleMusic, let item = song.mediaItem else { return }
         Task(priority: .userInitiated) {
-            await ArtworkLoader.shared.prewarm(items: [item], sizes: [110, 1600])
+            await ArtworkLoader.shared.prewarm(items: [item], sizes: [110, 2200])
         }
     }
 
