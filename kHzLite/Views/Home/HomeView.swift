@@ -112,7 +112,7 @@ private struct HomeContent: View {
                 HStack(alignment: .center, spacing: 10) {
                     Spacer(minLength: 0)
 
-                    CircleIconButton(systemName: "wifi", accessibilityLabel: "Wireless") {
+                    CircleIconButton(systemName: "antenna.radiowaves.left.and.right", accessibilityLabel: "Wireless") {
                         router.push(.wireless)
                     }
 
