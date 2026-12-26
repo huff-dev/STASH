@@ -272,43 +272,82 @@ private struct SyncedLyricsView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(lines) { line in
-                        let isCurrent = line.id == currentLineIndex
-                        Text(line.text)
-                            .font(Theme.font(isCurrent ? 21 : 17, weight: isCurrent ? .bold : .medium))
-                            .foregroundStyle(
-                                isCurrent
-                                    ? Color.white
-                                    : Color.white.opacity(currentLineIndex == nil ? 0.9 : 0.52)
-                            )
-                            .lineSpacing(3)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .animation(.easeInOut(duration: 0.28), value: currentLineIndex)
-                            .id(line.id)
-                    }
-                }
-                .padding(.horizontal, 26)
-                .padding(.top, 20)
-                .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
-            .onAppear {
-                playhead = player.currentTime
-            }
-            .onReceive(Self.timer) { _ in
-                playhead = player.currentTime
-            }
-            .onChange(of: currentLineIndex, initial: true) { _, newValue in
-                guard let newValue else { return }
-                DispatchQueue.main.async {
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        proxy.scrollTo(newValue, anchor: .center)
-                    }
+        GeometryReader { proxy in
+            let current = currentLineIndex ?? 0
+            let slotHeight = min(88, max(54, proxy.size.height * 0.30))
+
+            ZStack {
+                ForEach(lines) { line in
+                    let relative = line.id - current
+                    let isCurrent = relative == 0
+
+                    Text(line.text)
+                        .font(Theme.font(isCurrent ? 21 : 18, weight: isCurrent ? .bold : .medium))
+                        .foregroundStyle(.white.opacity(isCurrent ? 1 : (abs(relative) == 1 ? 0.50 : 0.24)))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.70)
+                        .lineSpacing(2)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.horizontal, 24)
+                        .rotation3DEffect(
+                            .degrees(reelRotation(for: relative)),
+                            axis: (x: 1, y: 0, z: 0),
+                            anchor: relative < 0 ? .bottom : .top,
+                            perspective: 0.55
+                        )
+                        .scaleEffect(reelScale(for: relative))
+                        .opacity(reelOpacity(for: relative))
+                        .offset(y: CGFloat(relative) * slotHeight)
+                        .zIndex(isCurrent ? 1 : 0)
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .animation(.spring(response: 0.62, dampingFraction: 0.88), value: currentLineIndex)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .white, location: 0.12),
+                        .init(color: .white, location: 0.88),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            playhead = player.currentTime
+        }
+        .onReceive(Self.timer) { _ in
+            playhead = player.currentTime
+        }
+    }
+
+    private func reelRotation(for relative: Int) -> Double {
+        guard relative != 0 else { return 0 }
+        let steps = Double(min(abs(relative), 2))
+        return steps * 22.0 * (relative < 0 ? 1 : -1)
+    }
+
+    private func reelScale(for relative: Int) -> CGFloat {
+        switch abs(relative) {
+        case 0: return 1.0
+        case 1: return 0.86
+        case 2: return 0.74
+        default: return 0.62
+        }
+    }
+
+    private func reelOpacity(for relative: Int) -> Double {
+        switch abs(relative) {
+        case 0: return 1.0
+        case 1: return 1.0
+        case 2: return 0.45
+        default: return 0.0
         }
     }
 }
