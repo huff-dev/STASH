@@ -226,10 +226,11 @@ private struct SyncedLyricsView: View {
     let lines: [LyricLine]
     let hasRealTimestamps: Bool
 
-    @State private var playhead: TimeInterval = 0
-    // Stable publisher: recreating it on every SwiftUI body evaluation cancels
-    // pending timer updates and leaves lyrics stuck on the initial line.
-    private static let timer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
+    @State private var activeLineIndex: Int?
+    // Stable high-frequency publisher: recreating it on every SwiftUI body
+    // evaluation would cancel pending updates. 30 Hz keeps line transitions
+    // within a frame or two of their timestamps.
+    private static let timer = Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
 
     init(lyrics: String) {
         let parsed = LyricsParser.parse(lyrics)
@@ -237,14 +238,16 @@ private struct SyncedLyricsView: View {
         self.hasRealTimestamps = parsed.contains { $0.time != nil }
     }
 
-    private var currentLineIndex: Int? {
+    private func lineIndex(at time: TimeInterval) -> Int? {
         guard !lines.isEmpty else { return nil }
 
         if hasRealTimestamps {
             var active: Int?
             for line in lines {
                 guard let lineTime = line.time else { continue }
-                if lineTime <= playhead + 0.05 {
+                // Small lead compensates for poll/animation latency without making
+                // lines visibly early.
+                if lineTime <= time + 0.02 {
                     active = line.id
                 } else {
                     break
@@ -255,8 +258,8 @@ private struct SyncedLyricsView: View {
 
         // Plain embedded lyrics have no timestamps, so distribute them across the
         // track duration (weighted by line length) to keep the modal alive and in step.
-        guard player.duration > 0, playhead > 0 else { return lines.first?.id }
-        let progress = min(max(playhead / player.duration, 0), 0.9999)
+        guard player.duration > 0, time > 0 else { return lines.first?.id }
+        let progress = min(max(time / player.duration, 0), 0.9999)
         let weights = lines.map { max(1.0, Double($0.text.count)) }
         let total = weights.reduce(0, +)
         guard total > 0 else { return lines.first?.id }
@@ -273,7 +276,7 @@ private struct SyncedLyricsView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let current = currentLineIndex ?? 0
+            let current = activeLineIndex ?? 0
             let slotHeight = min(88, max(54, proxy.size.height * 0.30))
 
             ZStack {
@@ -303,7 +306,7 @@ private struct SyncedLyricsView: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .animation(.spring(response: 0.62, dampingFraction: 0.88), value: currentLineIndex)
+            .animation(.spring(response: 0.62, dampingFraction: 0.88), value: activeLineIndex)
             .mask {
                 LinearGradient(
                     stops: [
@@ -320,10 +323,13 @@ private struct SyncedLyricsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
-            playhead = player.currentTime
+            activeLineIndex = lineIndex(at: player.livePlaybackTime)
         }
         .onReceive(Self.timer) { _ in
-            playhead = player.currentTime
+            let nextIndex = lineIndex(at: player.livePlaybackTime)
+            if nextIndex != activeLineIndex {
+                activeLineIndex = nextIndex
+            }
         }
     }
 

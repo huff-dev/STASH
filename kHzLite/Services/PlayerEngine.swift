@@ -87,6 +87,38 @@ final class PlayerEngine {
         return min(max(currentTime / duration, 0), 1)
     }
 
+    /// High-frequency playback clock for lyric timing. Reads directly from the
+    /// active AVPlayer/system player instead of waiting for the 4 Hz UI progress
+    /// timer, while respecting seek-settle windows that keep the published time.
+    var livePlaybackTime: TimeInterval {
+        guard currentSong != nil else { return 0 }
+        let now = Date()
+        if now < seekSettleUntil || now < ignorePlaybackTimeUntil {
+            return currentTime
+        }
+
+        let liveSeconds: TimeInterval?
+        if isCustomQueueActive {
+            if currentSong?.source == .folder {
+                let seconds = localPlayer.currentTime().seconds
+                liveSeconds = seconds.isFinite ? seconds : nil
+            } else {
+                let seconds = player.currentPlaybackTime
+                liveSeconds = seconds.isFinite ? seconds : nil
+            }
+        } else {
+            let seconds = player.currentPlaybackTime
+            liveSeconds = seconds.isFinite ? seconds : nil
+        }
+
+        guard let liveSeconds else { return currentTime }
+        let upperBound = max(duration, 0)
+        if upperBound > 0 {
+            return min(max(0, liveSeconds), upperBound)
+        }
+        return max(0, liveSeconds)
+    }
+
     // MARK: Private state
 
     private let player = MPMusicPlayerController.applicationMusicPlayer
