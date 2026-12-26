@@ -202,8 +202,10 @@ struct AlbumDetailView: View {
 
                     if album.source == .appleMusic {
                         AppleMusicBadge()
+                            .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.16))
                     } else {
                         StashFolderBadge(showsAppIcon: false, height: 26)
+                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.55))
                     }
                 }
                 .padding(.top, 4)

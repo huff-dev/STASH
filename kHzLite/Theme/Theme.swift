@@ -262,3 +262,42 @@ private struct TapOnlyButtonBody: View {
             .accessibilityAddTraits(.isButton)
     }
 }
+
+// MARK: - Badge shine
+
+/// Endless left-to-right specular sweep for compact source badges.
+private struct BadgeShineModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let highlight: Color
+    var duration: Double = 2.2
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            TimelineView(.animation) { timeline in
+                GeometryReader { proxy in
+                    let width = max(proxy.size.width, 1)
+                    let bandWidth = width * 0.75
+                    let phase = timeline.date.timeIntervalSinceReferenceDate
+                        .truncatingRemainder(dividingBy: duration) / duration
+                    let x = -bandWidth + CGFloat(phase) * (width + bandWidth)
+
+                    LinearGradient(
+                        colors: [highlight.opacity(0), highlight, highlight.opacity(0)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: bandWidth, height: proxy.size.height)
+                    .offset(x: x)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    func badgeShine(cornerRadius: CGFloat, highlight: Color, duration: Double = 2.2) -> some View {
+        modifier(BadgeShineModifier(cornerRadius: cornerRadius, highlight: highlight, duration: duration))
+    }
+}
