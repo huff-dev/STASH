@@ -31,6 +31,7 @@ enum AppRoute: Hashable {
     case artists
     case playlists
     case favorites
+    case wireless
     case album(UInt64)
     case artist(UInt64)
     case playlist(UInt64)
