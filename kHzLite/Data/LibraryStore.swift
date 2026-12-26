@@ -751,13 +751,14 @@ final class LibraryStore {
                 return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
             }
             let first = sortedSongs[0]
+            let albumGenre = sortedSongs.map(\.genre).first(where: { $0 != "Music" }) ?? "Music"
             return Album(
                 id: id,
                 source: first.source,
                 title: first.albumTitle,
                 artistName: first.albumArtistName,
                 artistID: first.artistID,
-                genre: first.genre,
+                genre: albumGenre,
                 year: first.year,
                 artworkItem: sortedSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem,
                 artworkData: sortedSongs.first(where: { $0.localArtworkData != nil })?.localArtworkData,
@@ -812,6 +813,7 @@ final class LibraryStore {
         var title: String?
         var artist: String?
         var album: String?
+        var genre: String?
         var trackNumber: Int?
         var artwork: Data?
         var sampleRate: Int?
@@ -835,6 +837,7 @@ final class LibraryStore {
         var title: String?
         var artist: String?
         var album: String?
+        var genre: String?
         var trackNumber: Int
         var duration: TimeInterval
         var isLossless: Bool
@@ -912,8 +915,8 @@ final class LibraryStore {
         guard let url = folderIndexURL(),
               let data = try? Data(contentsOf: url),
               let index = try? JSONDecoder().decode(FolderIndex.self, from: data),
-              index.version == 5 else {
-            return FolderIndex(version: 5, entries: [:])
+              index.version == 6 else {
+            return FolderIndex(version: 6, entries: [:])
         }
         return index
     }
@@ -948,6 +951,7 @@ final class LibraryStore {
         let title = value(for: .commonIdentifierTitle) ?? flacTags?.title
         let artist = value(for: .commonIdentifierArtist) ?? flacTags?.artist
         let album = value(for: .commonIdentifierAlbumName) ?? flacTags?.album ?? candidate.albumFallback
+        let genre = extractGenre(from: asset, flacTags: flacTags)
 
         let artworkInfo = AVMetadataItem.metadataItems(
             from: metadata,
@@ -971,6 +975,7 @@ final class LibraryStore {
             title: title,
             artist: artist,
             album: album,
+            genre: genre,
             trackNumber: trackNumber,
             duration: seconds,
             isLossless: losslessInfo.isLossless,
@@ -999,6 +1004,7 @@ final class LibraryStore {
             albumTitle: record.album ?? candidate.albumFallback,
             duration: record.duration,
             trackNumber: record.trackNumber,
+            genre: record.genre,
             isLossless: record.isLossless,
             losslessQuality: record.losslessQuality,
             isExplicit: record.isExplicit,
@@ -1265,6 +1271,99 @@ final class LibraryStore {
         }
         return nil
     }
+
+    // MARK: Genre metadata
+
+    private static func extractGenre(from asset: AVAsset, flacTags: FolderTags?) -> String? {
+        if let flacGenre = flacTags?.genre, let parsed = normalizedGenreText(flacGenre) {
+            return parsed
+        }
+
+        let metadata = asset.metadata
+        let textIdentifiers: [AVMetadataIdentifier] = [
+            .iTunesMetadataUserGenre,
+            .id3MetadataContentType,
+            .quickTimeMetadataGenre,
+            .quickTimeUserDataGenre
+        ]
+        for identifier in textIdentifiers {
+            guard let item = AVMetadataItem.metadataItems(
+                from: metadata,
+                filteredByIdentifier: identifier
+            ).first else { continue }
+            if let string = item.stringValue, let parsed = normalizedGenreText(string) {
+                return parsed
+            }
+        }
+
+        if let item = AVMetadataItem.metadataItems(
+            from: metadata,
+            filteredByIdentifier: .iTunesMetadataPredefinedGenre
+        ).first {
+            if let number = item.numberValue?.intValue, number > 0,
+               let name = id3GenreName(for: number - 1) {
+                return name
+            }
+            if let string = item.stringValue, let parsed = normalizedGenreText(string) {
+                return parsed
+            }
+        }
+        return nil
+    }
+
+    /// Handles plain text genres and ID3 TCON numeric references like "(17)" or "17".
+    private static func normalizedGenreText(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        if trimmed.hasPrefix("("), let close = trimmed.firstIndex(of: ")") {
+            let numeric = String(trimmed[trimmed.index(after: trimmed.startIndex)..<close])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let trailing = String(trimmed[trimmed.index(after: close)...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trailing.isEmpty { return trailing }
+            if let id = Int(numeric), let name = id3GenreName(for: id) { return name }
+            if numeric.uppercased() == "RX" { return "Remix" }
+            if numeric.uppercased() == "CR" { return "Cover" }
+        }
+
+        if let id = Int(trimmed), let name = id3GenreName(for: id) {
+            return name
+        }
+        return trimmed
+    }
+
+    private static func id3GenreName(for index: Int) -> String? {
+        guard id3Genres.indices.contains(index) else { return nil }
+        return id3Genres[index]
+    }
+
+    private static let id3Genres: [String] = [
+        "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge",
+        "Hip-Hop", "Jazz", "Metal", "New Age", "Oldies", "Other", "Pop", "R&B",
+        "Rap", "Reggae", "Rock", "Techno", "Industrial", "Alternative", "Ska",
+        "Death Metal", "Pranks", "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop",
+        "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical", "Instrumental", "Acid",
+        "House", "Game", "Sound Clip", "Gospel", "Noise", "AlternRock", "Bass", "Soul",
+        "Punk", "Space", "Meditative", "Instrumental Pop", "Instrumental Rock", "Ethnic",
+        "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk", "Eurodance",
+        "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40",
+        "Christian Rap", "Pop/Funk", "Jungle", "Native American", "Cabaret", "New Wave",
+        "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk",
+        "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock", "Folk",
+        "Folk-Rock", "National Folk", "Swing", "Fast Fusion", "Bebob", "Latin", "Revival",
+        "Celtic", "Bluegrass", "Avantgarde", "Gothic Rock", "Progressive Rock",
+        "Psychedelic Rock", "Symphonic Rock", "Slow Rock", "Big Band", "Chorus",
+        "Easy Listening", "Acoustic", "Humour", "Speech", "Chanson", "Opera",
+        "Chamber Music", "Sonata", "Symphony", "Booty Bass", "Primus", "Porn Groove",
+        "Satire", "Slow Jam", "Club", "Tango", "Samba", "Folklore", "Ballad",
+        "Power Ballad", "Rhythmic Soul", "Freestyle", "Duet", "Punk Rock", "Drum Solo",
+        "A capella", "Euro-House", "Dance Hall", "Goa", "Drum & Bass", "Club-House",
+        "Hardcore", "Terror", "Indie", "BritPop", "Other", "Polsk Punk", "Beat",
+        "Christian Gangsta Rap", "Heavy Metal", "Black Metal", "Crossover",
+        "Contemporary Christian", "Christian Rock", "Merengue", "Salsa",
+        "Thrash Metal", "Anime", "JPop", "Synthpop"
+    ]
 
     // MARK: Explicit metadata detection
 
@@ -1548,6 +1647,8 @@ final class LibraryStore {
                 if tags.artist == nil { tags.artist = value }
             case "ALBUM":
                 if tags.album == nil { tags.album = value }
+            case "GENRE":
+                if tags.genre == nil { tags.genre = value }
             case "TRACKNUMBER":
                 if tags.trackNumber == nil {
                     tags.trackNumber = Int(value.split(separator: "/").first ?? "")
