@@ -282,7 +282,7 @@ private struct SyncedLyricsView: View {
                     let isCurrent = relative == 0
 
                     Text(line.text)
-                        .font(Theme.font(isCurrent ? 21 : 18, weight: isCurrent ? .bold : .medium))
+                        .font(Theme.font(19, weight: .semibold))
                         .foregroundStyle(.white.opacity(isCurrent ? 1 : (abs(relative) == 1 ? 0.50 : 0.24)))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -335,7 +335,7 @@ private struct SyncedLyricsView: View {
 
     private func reelScale(for relative: Int) -> CGFloat {
         switch abs(relative) {
-        case 0: return 1.0
+        case 0: return 1.12
         case 1: return 0.86
         case 2: return 0.74
         default: return 0.62
