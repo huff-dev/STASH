@@ -129,6 +129,11 @@ final class AppRouter {
         selectedTab = .library
     }
 
+    func showArtist(_ artistID: UInt64) {
+        libraryPath = [.artist(artistID)]
+        selectedTab = .library
+    }
+
     func showPlaylist(_ playlistID: UInt64) {
         libraryPath = [.playlist(playlistID)]
         selectedTab = .library

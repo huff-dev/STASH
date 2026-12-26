@@ -152,28 +152,43 @@ struct NowPlayingView: View {
 
         return HStack(alignment: .center, spacing: 26) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(song.title)
-                        .font(Theme.font(20, weight: .bold))
-                        .foregroundStyle(.white)
+                Button {
+                    onDismiss()
+                    router.showAlbum(song.albumID)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(song.title)
+                            .font(Theme.font(20, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if song.isExplicit {
+                            ExplicitBadge(lightOnDark: true)
+                        }
+                    }
+                    .frame(height: 24, alignment: .leading)
+                }
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel(song.title)
+                .accessibilityHint("Opens album")
+
+                Button {
+                    onDismiss()
+                    router.showArtist(song.artistID)
+                } label: {
+                    Text(song.artistName)
+                        .font(Theme.font(20, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.55))
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    if song.isExplicit {
-                        ExplicitBadge(lightOnDark: true)
-                    }
+                        .frame(height: 24, alignment: .leading)
                 }
-                .frame(height: 24, alignment: .leading)
-
-                Text(song.artistName)
-                    .font(Theme.font(20, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(height: 24, alignment: .leading)
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel(song.artistName)
+                .accessibilityHint("Opens artist")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
-            .accessibilityElement(children: .combine)
 
             Button {
                 library.toggleFavorite(song)

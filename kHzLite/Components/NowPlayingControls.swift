@@ -265,7 +265,8 @@ struct AudioProgressSlider: View {
                     }
             )
         }
-        .frame(height: 28)
+        .frame(height: 22)
+        .padding(.vertical, 3)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(Int((min(max(progress, 0), 1) * 100).rounded())) percent")
