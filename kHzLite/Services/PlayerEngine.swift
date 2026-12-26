@@ -92,31 +92,33 @@ final class PlayerEngine {
     /// timer, while respecting seek-settle windows that keep the published time.
     var livePlaybackTime: TimeInterval {
         guard currentSong != nil else { return 0 }
+
+        // Local files: use the requested seek/restore position until AVPlayer
+        // confirms the seek completed, otherwise currentTime() can briefly (or
+        // on resume) report the old position.
+        if isCustomQueueActive, currentSong?.source == .folder {
+            if let target = localSeekTarget {
+                return clampedPlaybackTime(target)
+            }
+            let seconds = localPlayer.currentTime().seconds
+            return seconds.isFinite ? clampedPlaybackTime(seconds) : currentTime
+        }
+
         let now = Date()
         if now < seekSettleUntil || now < ignorePlaybackTimeUntil {
             return currentTime
         }
 
-        let liveSeconds: TimeInterval?
-        if isCustomQueueActive {
-            if currentSong?.source == .folder {
-                let seconds = localPlayer.currentTime().seconds
-                liveSeconds = seconds.isFinite ? seconds : nil
-            } else {
-                let seconds = player.currentPlaybackTime
-                liveSeconds = seconds.isFinite ? seconds : nil
-            }
-        } else {
-            let seconds = player.currentPlaybackTime
-            liveSeconds = seconds.isFinite ? seconds : nil
-        }
+        let seconds = player.currentPlaybackTime
+        return seconds.isFinite ? clampedPlaybackTime(seconds) : currentTime
+    }
 
-        guard let liveSeconds else { return currentTime }
+    private func clampedPlaybackTime(_ seconds: TimeInterval) -> TimeInterval {
         let upperBound = max(duration, 0)
         if upperBound > 0 {
-            return min(max(0, liveSeconds), upperBound)
+            return min(max(0, seconds), upperBound)
         }
-        return max(0, liveSeconds)
+        return max(0, seconds)
     }
 
     // MARK: Private state
@@ -135,6 +137,8 @@ final class PlayerEngine {
     @ObservationIgnored private var didFinishQueue = false
     @ObservationIgnored private var appleQueueStarted = false
     @ObservationIgnored private var seekSettleUntil = Date.distantPast
+    @ObservationIgnored private var localSeekTarget: TimeInterval?
+    @ObservationIgnored private var localSeekToken = 0
     private static let lastSongIDKey = "stash.player.lastSongID.v1"
     private static let lastSongSourceKey = "stash.player.lastSource.v1"
     private static let lastPositionKey = "stash.player.lastPosition.v1"
@@ -421,11 +425,7 @@ final class PlayerEngine {
         seekSettleUntil = Date().addingTimeInterval(0.5)
         if isCustomQueueActive {
             if currentSong?.source == .folder {
-                localPlayer.seek(
-                    to: CMTime(seconds: clamped, preferredTimescale: 600),
-                    toleranceBefore: .zero,
-                    toleranceAfter: .zero
-                )
+                seekLocalPlayer(to: clamped)
                 updateLocalNowPlayingPlaybackState()
             } else {
                 player.currentPlaybackTime = clamped
@@ -437,6 +437,27 @@ final class PlayerEngine {
             didFinishQueue = false
         }
         persistPlaybackState(force: true)
+    }
+
+    private func seekLocalPlayer(to seconds: TimeInterval) {
+        localSeekToken += 1
+        let token = localSeekToken
+        localSeekTarget = seconds
+        localPlayer.seek(
+            to: CMTime(seconds: seconds, preferredTimescale: 600),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        ) { [weak self] finished in
+            DispatchQueue.main.async {
+                guard let self, self.localSeekToken == token else { return }
+                self.localSeekTarget = nil
+                guard finished else { return }
+                let actual = self.localPlayer.currentTime().seconds
+                self.currentTime = actual.isFinite
+                    ? self.clampedPlaybackTime(actual)
+                    : self.clampedPlaybackTime(seconds)
+            }
+        }
     }
 
     /// Jumps directly to an index in the active playback queue.
@@ -601,6 +622,8 @@ final class PlayerEngine {
         isPlaying = false
         currentTime = 0
         duration = 0
+        localSeekToken += 1
+        localSeekTarget = nil
         errorMessage = nil
         clearPersistedPlaybackState()
     }
@@ -621,6 +644,8 @@ final class PlayerEngine {
         didFinishQueue = false
         appleQueueStarted = false
         seekSettleUntil = .distantPast
+        localSeekToken += 1
+        localSeekTarget = nil
         if songs.contains(where: { $0.source == .folder }) {
             startCustomQueue(songs: songs, startAt: index, autoplay: autoplay, startTime: startTime)
             return
@@ -717,6 +742,8 @@ final class PlayerEngine {
         didFinishQueue = false
         appleQueueStarted = false
         seekSettleUntil = .distantPast
+        localSeekToken += 1
+        localSeekTarget = nil
 
         let song = songs[index]
         let songDuration = song.duration
@@ -769,11 +796,7 @@ final class PlayerEngine {
         let item = AVPlayerItem(url: url)
         localPlayer.replaceCurrentItem(with: item)
         if resumePosition > 0 {
-            localPlayer.seek(
-                to: CMTime(seconds: resumePosition, preferredTimescale: 600),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero
-            )
+            seekLocalPlayer(to: resumePosition)
         }
         installLocalRemoteCommandsIfNeeded()
         updateLocalNowPlayingInfo(for: song, elapsed: resumePosition, playing: autoplay)
@@ -1078,7 +1101,7 @@ final class PlayerEngine {
 
         if isCustomQueueActive {
             if currentSong?.source == .folder {
-                if Date() >= seekSettleUntil {
+                if Date() >= seekSettleUntil, localSeekTarget == nil {
                     let seconds = localPlayer.currentTime().seconds
                     if seconds.isFinite {
                         currentTime = min(max(0, seconds), max(duration, 0))

@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Now Playing lyrics panel. Local files show embedded lyrics when present; Apple
 /// Music songs explain that MediaPlayer does not expose lyrics to third-party apps.
@@ -220,6 +221,10 @@ private enum LyricsParser {
     }
 }
 
+private final class LyricClockState {
+    var lastTime: TimeInterval?
+}
+
 private struct SyncedLyricsView: View {
     @Environment(PlayerEngine.self) private var player
 
@@ -227,6 +232,7 @@ private struct SyncedLyricsView: View {
     let hasRealTimestamps: Bool
 
     @State private var activeLineIndex: Int?
+    @State private var clockState = LyricClockState()
     // Stable high-frequency publisher: recreating it on every SwiftUI body
     // evaluation would cancel pending updates. 60 Hz keeps line transitions
     // within a frame or two of their timestamps.
@@ -275,17 +281,20 @@ private struct SyncedLyricsView: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let hasActiveLine = activeLineIndex != nil
             let current = activeLineIndex ?? 0
             let slotHeight = min(68, max(44, proxy.size.height * 0.22))
 
             ZStack {
                 ForEach(lines) { line in
                     let relative = line.id - current
-                    let isCurrent = relative == 0
+                    let isCenter = relative == 0
+                    let isCurrent = hasActiveLine && isCenter
+                    let scale = isCenter && !hasActiveLine ? 0.95 : reelScale(for: relative)
 
                     Text(line.text)
                         .font(Theme.font(19, weight: .semibold))
-                        .foregroundStyle(.white.opacity(isCurrent ? 1 : (abs(relative) == 1 ? 0.50 : 0.24)))
+                        .foregroundStyle(.white.opacity(isCurrent ? 1 : (isCenter ? 0.55 : (abs(relative) == 1 ? 0.50 : 0.24))))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.70)
@@ -298,14 +307,13 @@ private struct SyncedLyricsView: View {
                             anchor: relative < 0 ? .bottom : .top,
                             perspective: 0.55
                         )
-                        .scaleEffect(reelScale(for: relative))
+                        .scaleEffect(scale)
                         .opacity(reelOpacity(for: relative))
                         .offset(y: CGFloat(relative) * slotHeight)
-                        .zIndex(isCurrent ? 1 : 0)
+                        .zIndex(isCenter ? 1 : 0)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .animation(.spring(response: 0.45, dampingFraction: 0.88), value: activeLineIndex)
             .mask {
                 LinearGradient(
                     stops: [
@@ -322,11 +330,43 @@ private struct SyncedLyricsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
-            activeLineIndex = lineIndex(at: player.livePlaybackTime)
+            updateActiveLine(animated: false)
         }
         .onReceive(Self.timer) { _ in
-            let nextIndex = lineIndex(at: player.livePlaybackTime)
-            if nextIndex != activeLineIndex {
+            updateActiveLine(animated: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            updateActiveLine(animated: false)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            updateActiveLine(animated: false)
+        }
+    }
+
+    private func updateActiveLine(animated: Bool) {
+        let time = player.livePlaybackTime
+        let previousTime = clockState.lastTime
+        clockState.lastTime = time
+
+        let jumped: Bool
+        if let previousTime {
+            jumped = time < previousTime - 0.2 || time - previousTime > 0.75
+        } else {
+            jumped = true
+        }
+
+        let nextIndex = lineIndex(at: time)
+        guard nextIndex != activeLineIndex else { return }
+
+        if animated, !jumped, let oldIndex = activeLineIndex, let nextIndex,
+           abs(nextIndex - oldIndex) == 1 {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                activeLineIndex = nextIndex
+            }
+        } else {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
                 activeLineIndex = nextIndex
             }
         }
