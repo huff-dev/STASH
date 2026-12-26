@@ -11,6 +11,17 @@ final class MiniPlayerZoomRegistry {
     private init() {}
 }
 
+/// Shared pull-down progress while the Now Playing sheet is being dragged down,
+/// used to zoom the full-bleed album artwork without re-laying out the page.
+@MainActor
+final class NowPlayingDragState: ObservableObject {
+    static let shared = NowPlayingDragState()
+
+    @Published var pullProgress: CGFloat = 0
+
+    private init() {}
+}
+
 /// Invisible anchor marking the floating Now Playing bar as the zoom-transition source.
 struct MiniPlayerZoomSource: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
@@ -194,6 +205,7 @@ struct NowPlayingHost: UIViewControllerRepresentable {
 
             controller.view.transform = .identity
             controller.view.alpha = 1
+            NowPlayingDragState.shared.pullProgress = 0
             overlay.isHidden = false
             overlay.makeKeyAndVisible()
             MotionParallaxController.shared.setActive(true)
@@ -253,6 +265,7 @@ struct NowPlayingHost: UIViewControllerRepresentable {
         }
 
         private func cleanupOverlay() {
+            NowPlayingDragState.shared.pullProgress = 0
             guard let window = overlayWindow else { return }
             if let pan = panRecognizer {
                 pan.view?.removeGestureRecognizer(pan)
@@ -296,6 +309,7 @@ struct NowPlayingHost: UIViewControllerRepresentable {
                 controller.view.layer.removeAllAnimations()
                 dragStartOffset = max(0, current)
                 controller.view.transform = CGAffineTransform(translationX: 0, y: dragStartOffset)
+                NowPlayingDragState.shared.pullProgress = dragProgress(for: dragStartOffset, in: window)
 
             case .changed:
                 guard !isDismissing else { return }
@@ -304,9 +318,11 @@ struct NowPlayingHost: UIViewControllerRepresentable {
                 UIView.performWithoutAnimation {
                     controller.view.transform = CGAffineTransform(translationX: 0, y: offset)
                 }
+                NowPlayingDragState.shared.pullProgress = dragProgress(for: offset, in: window)
 
             case .ended:
                 guard !isDismissing else { return }
+                resetDragProgress(animated: true)
                 let translation = dragStartOffset + pan.translation(in: window).y
                 let velocity = pan.velocity(in: window).y
                 let projected = translation + velocity * 0.22
@@ -321,10 +337,26 @@ struct NowPlayingHost: UIViewControllerRepresentable {
 
             case .cancelled, .failed:
                 guard !isDismissing else { return }
+                resetDragProgress(animated: true)
                 springBack(controller: controller)
 
             default:
                 break
+            }
+        }
+
+        private func dragProgress(for offset: CGFloat, in window: UIWindow) -> CGFloat {
+            let travel = max(window.bounds.height * 0.45, 1)
+            return min(max(offset / travel, 0), 1)
+        }
+
+        private func resetDragProgress(animated: Bool) {
+            if animated {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    NowPlayingDragState.shared.pullProgress = 0
+                }
+            } else {
+                NowPlayingDragState.shared.pullProgress = 0
             }
         }
 

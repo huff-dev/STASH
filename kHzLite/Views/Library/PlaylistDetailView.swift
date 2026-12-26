@@ -14,6 +14,7 @@ struct PlaylistDetailView: View {
     @State private var renameText = ""
     @State private var showsCoverPicker = false
     @State private var selectedCoverItem: PhotosPickerItem?
+    @State private var showsDeletePlaylistConfirmation = false
 
     private var playlist: Playlist? { library.playlist(id: playlistID) }
 
@@ -101,6 +102,20 @@ struct PlaylistDetailView: View {
                 library.renameCustomPlaylist(id: playlistID, to: renameText)
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog(
+            "Delete Playlist?",
+            isPresented: $showsDeletePlaylistConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Playlist", role: .destructive) {
+                showsDeletePlaylistConfirmation = false
+                library.deleteCustomPlaylist(id: playlistID)
+                router.pop()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the Stash playlist and its cover. Songs stay in your library.")
         }
     }
 
@@ -214,6 +229,12 @@ struct PlaylistDetailView: View {
                 showsCoverPicker = true
             } label: {
                 Label("Edit Cover", systemImage: "photo")
+            }
+            Divider()
+            Button(role: .destructive) {
+                showsDeletePlaylistConfirmation = true
+            } label: {
+                Label("Delete Playlist", systemImage: "trash")
             }
         } else {
             Divider()

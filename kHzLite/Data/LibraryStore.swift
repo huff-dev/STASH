@@ -539,6 +539,18 @@ final class LibraryStore {
         rebuildDerivedLibrary()
     }
 
+    @discardableResult
+    func deleteCustomPlaylist(id: MPMediaEntityPersistentID) -> Bool {
+        guard let index = customPlaylistIndex(id: id) else { return false }
+        let record = customPlaylistRecords.remove(at: index)
+        if let coverURL = Self.customPlaylistCoverURL(for: id, fileName: record.coverFileName) {
+            try? FileManager.default.removeItem(at: coverURL)
+        }
+        persistCustomPlaylists()
+        rebuildDerivedLibrary()
+        return true
+    }
+
     func setCustomPlaylistCover(id: MPMediaEntityPersistentID, imageData: Data?) {
         guard let index = customPlaylistIndex(id: id) else { return }
         let oldFileName = customPlaylistRecords[index].coverFileName
@@ -560,6 +572,106 @@ final class LibraryStore {
             if let oldURL { try? FileManager.default.removeItem(at: oldURL) }
         }
         rebuildDerivedLibrary()
+    }
+
+    // MARK: Permanently deleting Stash folder files
+
+    /// Deletes the audio files for the supplied app-folder songs from Documents,
+    /// removes their folder index entries and cached artwork, and prunes stale
+    /// favorites and custom-playlist references. Returns the IDs actually deleted.
+    @discardableResult
+    func deleteFolderSongs(_ songs: [Song]) -> Set<MPMediaEntityPersistentID> {
+        let targets = songs.filter { $0.source == .folder && $0.fileURL != nil }
+        guard !targets.isEmpty else { return [] }
+
+        let fileManager = FileManager.default
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+            .first?.standardizedFileURL else { return [] }
+        let documentsPath = documents.path
+        let musicFolderPath = documents.appendingPathComponent("Music", isDirectory: true).standardizedFileURL.path
+
+        var deletedSongs: [Song] = []
+        var affectedDirectories = Set<URL>()
+
+        for song in targets {
+            guard let rawURL = song.fileURL else { continue }
+            let url = rawURL.standardizedFileURL
+            // Only ever delete files inside Stash's own Documents folder.
+            guard url.path.hasPrefix(documentsPath + "/") else { continue }
+
+            if fileManager.fileExists(atPath: url.path) {
+                do {
+                    try fileManager.removeItem(at: url)
+                } catch {
+                    errorMessage = "Couldn't delete \(song.title) from your Stash folder."
+                    continue
+                }
+            }
+
+            if let artworkURL = Self.folderArtworkFileURL(for: song.id) {
+                try? fileManager.removeItem(at: artworkURL)
+            }
+            if let artworkURL = song.localArtworkFileURL {
+                try? fileManager.removeItem(at: artworkURL)
+            }
+
+            deletedSongs.append(song)
+            affectedDirectories.insert(url.deletingLastPathComponent().standardizedFileURL)
+        }
+
+        guard !deletedSongs.isEmpty else { return [] }
+        let deletedIDs = Set(deletedSongs.map(\.id))
+
+        // Remove now-empty album folders, but never Documents itself or the
+        // top-level visible Music folder.
+        for directory in affectedDirectories {
+            var current = directory.standardizedFileURL
+            while current.path.hasPrefix(documentsPath + "/"),
+                  current.path != documentsPath,
+                  current.path != musicFolderPath {
+                let contents = (try? fileManager.contentsOfDirectory(atPath: current.path)) ?? []
+                if contents.contains(where: { !$0.hasPrefix(".") }) { break }
+                do {
+                    try fileManager.removeItem(at: current)
+                } catch {
+                    break
+                }
+                current = current.deletingLastPathComponent().standardizedFileURL
+            }
+        }
+
+        var index = Self.loadFolderIndex()
+        for path in Array(index.entries.keys)
+        where deletedIDs.contains(Self.folderSongID(forPath: path)) {
+            index.entries.removeValue(forKey: path)
+        }
+        Self.saveFolderIndex(index)
+
+        favoriteSongIDs.subtract(deletedIDs)
+        persistFavorites()
+
+        var playlistsChanged = false
+        for playlistIndex in customPlaylistRecords.indices {
+            let originalCount = customPlaylistRecords[playlistIndex].songIDs.count
+            customPlaylistRecords[playlistIndex].songIDs.removeAll { rawID in
+                guard let songID = UInt64(rawID) else { return false }
+                return deletedIDs.contains(songID)
+            }
+            if customPlaylistRecords[playlistIndex].songIDs.count != originalCount {
+                playlistsChanged = true
+            }
+        }
+        if playlistsChanged {
+            persistCustomPlaylists()
+        }
+
+        folderSongs.removeAll { deletedIDs.contains($0.id) }
+        folderAlbums = Self.makeAlbums(from: folderSongs)
+        folderRecentlyAddedSongs = folderSongs.sorted { $0.dateAdded > $1.dateAdded }
+        folderRecentlyAddedAlbums = folderAlbums.sorted { $0.dateAdded > $1.dateAdded }
+        rebuildDerivedLibrary()
+        loadGeneration += 1
+        return deletedIDs
     }
 
     // MARK: Search

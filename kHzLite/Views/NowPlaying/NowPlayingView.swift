@@ -279,11 +279,6 @@ struct NowPlayingView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(player.repeatMode.isEnabled ? Color.white : Color.white.opacity(0.40))
                     .frame(width: 48, height: 48)
-                    .background {
-                        if player.repeatMode.isEnabled {
-                            Circle().fill(Color.white.opacity(0.16))
-                        }
-                    }
                     .contentShape(Circle())
             }
             .buttonStyle(TapOnlyButtonStyle())

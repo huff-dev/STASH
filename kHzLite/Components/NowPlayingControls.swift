@@ -15,6 +15,7 @@ struct FullBleedArtworkBackground: View {
     var localArtworkURL: URL? = nil
 
     @State private var image: UIImage?
+    @EnvironmentObject private var dragState: NowPlayingDragState
     private let lowerColor = Color.black
 
     private static let fallbackSizes: [CGFloat] = [1200, 640, 600, 420, 110]
@@ -63,7 +64,8 @@ struct FullBleedArtworkBackground: View {
                     ParallaxArtworkImage(
                         image: image,
                         width: width,
-                        artworkHeight: artworkHeight
+                        artworkHeight: artworkHeight,
+                        pullProgress: dragState.pullProgress
                     )
                 } else {
                     LinearGradient(
@@ -168,6 +170,7 @@ private struct ParallaxArtworkImage: View {
     let image: UIImage
     let width: CGFloat
     let artworkHeight: CGFloat
+    let pullProgress: CGFloat
 
     @EnvironmentObject private var motion: MotionParallaxController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -175,11 +178,13 @@ private struct ParallaxArtworkImage: View {
     var body: some View {
         let parallax = reduceMotion ? CGPoint.zero : motion.offset
         let overscan: CGFloat = 1.08
+        let pullZoom = 1 + min(max(pullProgress, 0), 1) * 0.22
 
         Image(uiImage: image)
             .resizable()
             .scaledToFill()
             .frame(width: width * overscan, height: artworkHeight * overscan)
+            .scaleEffect(pullZoom, anchor: .top)
             .offset(x: parallax.x * 10, y: parallax.y * 8)
             .frame(width: width, height: artworkHeight)
             .clipped()

@@ -386,7 +386,7 @@ private struct AlbumSlideshowBackground: View {
     private var pullZoomScale: CGFloat {
         guard pullDistance > 0 else { return 1 }
         let height = max(448 + topInset, 1)
-        return 1 + min(pullDistance / height, 0.22)
+        return 1 + pullDistance / height
     }
 
     var body: some View {
@@ -409,7 +409,6 @@ private struct AlbumSlideshowBackground: View {
                 }
                 .animation(.easeInOut(duration: 0.9), value: index)
                 .scaleEffect(pullZoomScale, anchor: .top)
-                .offset(y: -pullDistance)
             }
         }
         .allowsHitTesting(false)

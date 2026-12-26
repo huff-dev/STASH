@@ -50,6 +50,7 @@ struct RootView: View {
                         .environment(library)
                         .environment(router)
                         .environmentObject(MotionParallaxController.shared)
+                        .environmentObject(NowPlayingDragState.shared)
                 )
             }
             .frame(width: 0, height: 0)

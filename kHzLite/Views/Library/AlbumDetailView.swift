@@ -10,6 +10,7 @@ struct AlbumDetailView: View {
     @Environment(LibraryStore.self) private var library
     @State private var showsCompactTitle = false
     @State private var pullDistance: CGFloat = 0
+    @State private var showsDeleteAlbumConfirmation = false
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -40,7 +41,6 @@ struct AlbumDetailView: View {
                         pullDistance: pullDistance
                     )
                     .frame(height: 448 + topInset)
-                    .clipped()
                     .frame(maxWidth: .infinity, alignment: .top)
 
                     ScrollView {
@@ -113,6 +113,29 @@ struct AlbumDetailView: View {
         // swipe-right and the back button remain.
         .edgeSwipeToGoBack { router.pop() }
         .hideSystemNavigationBar()
+        .confirmationDialog(
+            "Delete Album?",
+            isPresented: $showsDeleteAlbumConfirmation,
+            titleVisibility: .visible
+        ) {
+            if let album {
+                Button("Delete Album", role: .destructive) {
+                    showsDeleteAlbumConfirmation = false
+                    let deleted = library.deleteFolderSongs(album.songs)
+                    if !deleted.isEmpty {
+                        player.removeDeletedSongs(deleted)
+                    }
+                    if library.album(id: album.id) == nil {
+                        router.pop()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let album {
+                Text("This permanently deletes all audio files for \(album.title) from your Stash folder.")
+            }
+        }
     }
 
     /// Scrolling hero overlay: the same bottom fade and caption treatment as the
@@ -244,6 +267,14 @@ struct AlbumDetailView: View {
                 Label("Go to Artist", systemImage: "music.mic")
             }
         }
+        if album.source == .folder {
+            Divider()
+            Button(role: .destructive) {
+                showsDeleteAlbumConfirmation = true
+            } label: {
+                Label("Delete Album", systemImage: "trash")
+            }
+        }
     }
 }
 
@@ -257,7 +288,7 @@ private struct AlbumDetailArtworkBackground: View {
     private var pullZoomScale: CGFloat {
         guard pullDistance > 0 else { return 1 }
         let height = max(448 + topInset, 1)
-        return 1 + min(pullDistance / height, 0.22)
+        return 1 + pullDistance / height
     }
 
     var body: some View {
@@ -270,7 +301,6 @@ private struct AlbumDetailArtworkBackground: View {
                 localArtworkURL: album.artworkFileURL
             )
             .scaleEffect(pullZoomScale, anchor: .top)
-            .offset(y: -pullDistance)
         }
         .allowsHitTesting(false)
     }

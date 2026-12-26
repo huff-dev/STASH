@@ -530,6 +530,49 @@ final class PlayerEngine {
         player.append(descriptor)
     }
 
+    /// Drops permanently deleted songs from the active queue. If the current
+    /// song was deleted, playback is stopped and stale last-played state is cleared.
+    func removeDeletedSongs(_ ids: Set<MPMediaEntityPersistentID>) {
+        guard !ids.isEmpty else { return }
+        originalQueue.removeAll { ids.contains($0.id) }
+        queue.removeAll { ids.contains($0.id) }
+
+        guard let current = currentSong else { return }
+        if ids.contains(current.id) {
+            stopForDeletedCurrentSong()
+            return
+        }
+        if let index = queue.firstIndex(where: { $0.id == current.id }) {
+            currentIndex = index
+        } else {
+            stopForDeletedCurrentSong()
+        }
+    }
+
+    private func stopForDeletedCurrentSong() {
+        playbackCommandToken += 1
+        playbackIntent = nil
+        isCustomQueueActive = false
+        customAppleStarted = false
+        appleQueueStarted = false
+        didFinishQueue = false
+        staleItemID = nil
+        player.stop()
+        localPlayer.pause()
+        localPlayer.replaceCurrentItem(with: nil)
+        removeLocalRemoteCommands()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        queue = []
+        originalQueue = []
+        currentIndex = 0
+        currentSong = nil
+        isPlaying = false
+        currentTime = 0
+        duration = 0
+        errorMessage = nil
+        clearPersistedPlaybackState()
+    }
+
     /// Moves an Apple-only queue into the manual mixed-source engine after a folder
     /// song is added, keeping the current Apple Music item playing from its position.
     private func promoteCurrentQueueToCustom() {

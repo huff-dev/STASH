@@ -219,6 +219,7 @@ struct SongRow: View {
     let onAddToPlaylist: (Playlist) -> Void
     let onNewPlaylistWithSong: () -> Void
     let onRemoveFromPlaylist: (() -> Void)?
+    let onDelete: (() -> Void)?
     let onPlay: () -> Void
     let onPlayNext: () -> Void
     let onAddToQueue: () -> Void
@@ -374,6 +375,12 @@ struct SongRow: View {
         Button(action: onGoToAlbum) {
             Label("Go to Album", systemImage: "square.stack")
         }
+        if let onDelete {
+            Divider()
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete Song", systemImage: "trash")
+            }
+        }
         if let onRemoveFromPlaylist {
             Divider()
             Button(role: .destructive, action: onRemoveFromPlaylist) {
@@ -473,6 +480,7 @@ struct SongList: View {
     @State private var showsNewPlaylistAlert = false
     @State private var newPlaylistName = ""
     @State private var pendingSong: Song?
+    @State private var pendingDeletionSong: Song?
 
     init(
         songs: [Song],
@@ -515,6 +523,9 @@ struct SongList: View {
                     onRemoveFromPlaylist: playlistID.map { id in
                         { library.removeSong(song, fromPlaylistID: id) }
                     },
+                    onDelete: song.source == .folder ? {
+                        pendingDeletionSong = song
+                    } : nil,
                     onPlay: { onPlay(song) },
                     onPlayNext: { player.playNext(song) },
                     onAddToQueue: { player.addToQueue(song) },
@@ -546,6 +557,30 @@ struct SongList: View {
             }
         } message: {
             Text("Create a Stash playlist and add this song to it.")
+        }
+        .confirmationDialog(
+            "Delete Song?",
+            isPresented: Binding(
+                get: { pendingDeletionSong != nil },
+                set: { if !$0 { pendingDeletionSong = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Song", role: .destructive) {
+                guard let song = pendingDeletionSong else { return }
+                let deleted = library.deleteFolderSongs([song])
+                if !deleted.isEmpty {
+                    player.removeDeletedSongs(deleted)
+                }
+                pendingDeletionSong = nil
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDeletionSong = nil
+            }
+        } message: {
+            if let song = pendingDeletionSong {
+                Text("\(song.title) will be permanently deleted from your Stash folder.")
+            }
         }
     }
 }
