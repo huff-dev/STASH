@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 /// Library tab container. Owns its own navigation path so tab switches preserve history.
 struct LibraryView: View {
@@ -275,8 +274,6 @@ private struct SourcesDropdown: View {
     @Binding var appleMusicEnabled: Bool
     @Binding var folderEnabled: Bool
 
-    @State private var showsFolderPicker = false
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -333,71 +330,11 @@ private struct SourcesDropdown: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
-
-            Divider()
-                .overlay(Theme.separator)
-                .padding(.horizontal, 14)
-
-            HStack(spacing: 12) {
-                FilesFolderSourceIcon()
-
-                Text("Folders")
-                    .font(Theme.font(16, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 8)
-
-                CircleIconButton(
-                    systemName: "plus",
-                    size: 34,
-                    accessibilityLabel: "Add Folder",
-                    action: { showsFolderPicker = true }
-                )
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 13)
         }
         .frame(width: 276)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
-        .fileImporter(
-            isPresented: $showsFolderPicker,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false
-        ) { _ in }
-    }
-}
-
-private struct FilesFolderSourceIcon: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.white, Color(hex: "F2F3F7")],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-
-            Image(systemName: "folder.fill")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color(hex: "64CFFF"), Color(hex: "0A84FF")],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-        }
-        .frame(width: 44, height: 44)
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5)
-        }
-        .accessibilityHidden(true)
     }
 }
 
