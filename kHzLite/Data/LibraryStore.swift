@@ -1648,7 +1648,13 @@ final class LibraryStore {
             case "ALBUM":
                 if tags.album == nil { tags.album = value }
             case "GENRE":
-                if tags.genre == nil { tags.genre = value }
+                if let existing = tags.genre {
+                    if existing.caseInsensitiveCompare(value) != .orderedSame {
+                        tags.genre = "\(existing); \(value)"
+                    }
+                } else {
+                    tags.genre = value
+                }
             case "TRACKNUMBER":
                 if tags.trackNumber == nil {
                     tags.trackNumber = Int(value.split(separator: "/").first ?? "")

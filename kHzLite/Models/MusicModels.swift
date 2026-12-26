@@ -216,6 +216,23 @@ struct Playlist: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
+extension String {
+    /// Formats semicolon-separated genre metadata for display with a bullet between
+    /// genres (for example "Pop; Rock" becomes "Pop • Rock").
+    var formattedGenreList: String {
+        let parts = split(separator: ";")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        var unique: [String] = []
+        for part in parts where !unique.contains(where: {
+            $0.caseInsensitiveCompare(part) == .orderedSame
+        }) {
+            unique.append(part)
+        }
+        return unique.isEmpty ? self : unique.joined(separator: " • ")
+    }
+}
+
 // MARK: - Formatting helpers
 
 extension TimeInterval {

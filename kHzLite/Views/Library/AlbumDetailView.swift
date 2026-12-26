@@ -188,7 +188,7 @@ struct AlbumDetailView: View {
                 .disabled(album.artistID == nil)
 
                 HStack(spacing: 6) {
-                    Text(album.genre)
+                    Text(album.genre.formattedGenreList)
                     if let year = album.year {
                         Text("•")
                         Text(String(year))
