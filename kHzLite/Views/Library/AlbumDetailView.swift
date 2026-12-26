@@ -203,7 +203,7 @@ struct AlbumDetailView: View {
                     if album.source == .appleMusic {
                         AppleMusicBadge()
                     } else {
-                        StashFolderBadge(showsAppIcon: true, height: 26)
+                        StashFolderBadge(showsAppIcon: false, height: 26)
                     }
                 }
                 .padding(.top, 4)
