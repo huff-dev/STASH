@@ -97,11 +97,83 @@ final class PlayerEngine {
         // confirms the seek completed, otherwise currentTime() can briefly (or
         // on resume) report the old position.
         if isCustomQueueActive, currentSong?.source == .folder {
+            let now = Date()
             if let target = localSeekTarget {
+                let actual = localPlayer.currentTime().seconds
+                let elapsed = now.timeIntervalSince(localSeekStartedAt)
+                let actualValid = actual.isFinite
+                let reachedTarget = actualValid && abs(actual - target) < 0.35
+                let progressedPastTarget = isPlaying && actualValid && actual >= target - 0.35
+                if reachedTarget || progressedPastTarget || elapsed > 2.0 {
+                    localSeekTarget = nil
+                    let resolved = clampedPlaybackTime(actualValid ? actual : target)
+                    anchorLocalClock(to: resolved, at: now, running: isPlaying)
+                    if abs(resolved - currentTime) > 0.02 {
+                        currentTime = resolved
+                    }
+                    return resolved
+                }
                 return clampedPlaybackTime(target)
             }
-            let seconds = localPlayer.currentTime().seconds
-            return seconds.isFinite ? clampedPlaybackTime(seconds) : currentTime
+
+            let actual = localPlayer.currentTime().seconds
+            let actualValid = actual.isFinite
+            let playerActivelyPlaying = isPlaying && localPlayer.timeControlStatus == .playing
+
+            guard playerActivelyPlaying else {
+                let resolved = actualValid
+                    ? clampedPlaybackTime(actual)
+                    : clampedPlaybackTime(currentTime)
+                anchorLocalClock(to: resolved, at: now, running: false)
+                return resolved
+            }
+
+            // Host-clock interpolation between player-time samples, matching the
+            // approach used by robust lyric players. After returning from the
+            // background, a briefly stale AVPlayer sample must not pull the
+            // lyric clock back to an older part of the song.
+            let predicted: TimeInterval
+            if localClockRunning, localClockDate > .distantPast {
+                predicted = clampedPlaybackTime(
+                    localClockSeconds + now.timeIntervalSince(localClockDate)
+                )
+            } else {
+                predicted = actualValid
+                    ? clampedPlaybackTime(actual)
+                    : clampedPlaybackTime(currentTime)
+            }
+
+            guard actualValid else {
+                anchorLocalClock(to: predicted, at: now, running: true)
+                return predicted
+            }
+
+            let drift = actual - predicted
+            if abs(drift) <= 0.45 {
+                let resolved = clampedPlaybackTime(actual)
+                localClockTrustPredictedUntil = .distantPast
+                anchorLocalClock(to: resolved, at: now, running: true)
+                return resolved
+            }
+
+            if now < localClockTrustPredictedUntil, drift < -0.45 {
+                anchorLocalClock(to: predicted, at: now, running: true)
+                return predicted
+            }
+
+            let gap = now.timeIntervalSince(localClockDate)
+            if gap > 0.6, drift < -0.45, localClockRunning {
+                // Player time is behind the extrapolated host clock after a
+                // suspension; trust the host clock until AVPlayer catches up.
+                localClockTrustPredictedUntil = now.addingTimeInterval(2.0)
+                anchorLocalClock(to: predicted, at: now, running: true)
+                return predicted
+            }
+
+            let resolved = clampedPlaybackTime(actual)
+            localClockTrustPredictedUntil = .distantPast
+            anchorLocalClock(to: resolved, at: now, running: true)
+            return resolved
         }
 
         let now = Date()
@@ -121,6 +193,18 @@ final class PlayerEngine {
         return max(0, seconds)
     }
 
+    private func anchorLocalClock(to seconds: TimeInterval, at date: Date, running: Bool) {
+        localClockSeconds = clampedPlaybackTime(seconds)
+        localClockDate = date
+        localClockRunning = running
+    }
+
+    private func resetLocalClock(to seconds: TimeInterval) {
+        let now = Date()
+        localClockTrustPredictedUntil = .distantPast
+        anchorLocalClock(to: seconds, at: now, running: false)
+    }
+
     // MARK: Private state
 
     private let player = MPMusicPlayerController.applicationMusicPlayer
@@ -138,7 +222,12 @@ final class PlayerEngine {
     @ObservationIgnored private var appleQueueStarted = false
     @ObservationIgnored private var seekSettleUntil = Date.distantPast
     @ObservationIgnored private var localSeekTarget: TimeInterval?
+    @ObservationIgnored private var localSeekStartedAt = Date.distantPast
     @ObservationIgnored private var localSeekToken = 0
+    @ObservationIgnored private var localClockSeconds: TimeInterval = 0
+    @ObservationIgnored private var localClockDate = Date.distantPast
+    @ObservationIgnored private var localClockRunning = false
+    @ObservationIgnored private var localClockTrustPredictedUntil = Date.distantPast
     private static let lastSongIDKey = "stash.player.lastSongID.v1"
     private static let lastSongSourceKey = "stash.player.lastSource.v1"
     private static let lastPositionKey = "stash.player.lastPosition.v1"
@@ -443,19 +532,20 @@ final class PlayerEngine {
         localSeekToken += 1
         let token = localSeekToken
         localSeekTarget = seconds
+        localSeekStartedAt = Date()
+        localClockTrustPredictedUntil = .distantPast
+        anchorLocalClock(to: seconds, at: localSeekStartedAt, running: isPlaying)
         localPlayer.seek(
             to: CMTime(seconds: seconds, preferredTimescale: 600),
             toleranceBefore: .zero,
             toleranceAfter: .zero
         ) { [weak self] finished in
             DispatchQueue.main.async {
-                guard let self, self.localSeekToken == token else { return }
-                self.localSeekTarget = nil
-                guard finished else { return }
+                guard let self, self.localSeekToken == token, finished else { return }
                 let actual = self.localPlayer.currentTime().seconds
-                self.currentTime = actual.isFinite
-                    ? self.clampedPlaybackTime(actual)
-                    : self.clampedPlaybackTime(seconds)
+                if actual.isFinite {
+                    self.currentTime = self.clampedPlaybackTime(actual)
+                }
             }
         }
     }
@@ -624,6 +714,8 @@ final class PlayerEngine {
         duration = 0
         localSeekToken += 1
         localSeekTarget = nil
+        localSeekStartedAt = .distantPast
+        resetLocalClock(to: 0)
         errorMessage = nil
         clearPersistedPlaybackState()
     }
@@ -646,6 +738,8 @@ final class PlayerEngine {
         seekSettleUntil = .distantPast
         localSeekToken += 1
         localSeekTarget = nil
+        localSeekStartedAt = .distantPast
+        resetLocalClock(to: startTime)
         if songs.contains(where: { $0.source == .folder }) {
             startCustomQueue(songs: songs, startAt: index, autoplay: autoplay, startTime: startTime)
             return
@@ -744,6 +838,8 @@ final class PlayerEngine {
         seekSettleUntil = .distantPast
         localSeekToken += 1
         localSeekTarget = nil
+        localSeekStartedAt = .distantPast
+        localClockTrustPredictedUntil = .distantPast
 
         let song = songs[index]
         let songDuration = song.duration
@@ -755,6 +851,7 @@ final class PlayerEngine {
         currentSong = song
         duration = songDuration
         currentTime = resumePosition
+        resetLocalClock(to: resumePosition)
         errorMessage = nil
         staleItemID = nil
         persistPlaybackState(force: true)
@@ -1101,10 +1198,10 @@ final class PlayerEngine {
 
         if isCustomQueueActive {
             if currentSong?.source == .folder {
-                if Date() >= seekSettleUntil, localSeekTarget == nil {
-                    let seconds = localPlayer.currentTime().seconds
-                    if seconds.isFinite {
-                        currentTime = min(max(0, seconds), max(duration, 0))
+                if Date() >= seekSettleUntil {
+                    let resolved = livePlaybackTime
+                    if resolved.isFinite, abs(resolved - currentTime) > 0.02 {
+                        currentTime = resolved
                     }
                 }
             } else {

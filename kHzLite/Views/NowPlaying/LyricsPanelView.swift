@@ -335,6 +335,9 @@ private struct SyncedLyricsView: View {
         .onReceive(Self.timer) { _ in
             updateActiveLine(animated: true)
         }
+        .onChange(of: player.currentTime) { _, _ in
+            updateActiveLine(animated: false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             updateActiveLine(animated: false)
         }
