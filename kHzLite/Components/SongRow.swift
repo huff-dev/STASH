@@ -146,6 +146,7 @@ struct AppleMusicBadge: View {
 /// Black Stash source label used on folder albums and Now Playing.
 struct StashFolderBadge: View {
     var showsAppIcon: Bool = false
+    var height: CGFloat = 20
 
     var body: some View {
         Group {
@@ -153,25 +154,25 @@ struct StashFolderBadge: View {
                 Image("LaunchIcon")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 15, height: 15)
-                    .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
-                    .padding(.horizontal, 5)
+                    .frame(width: height * 0.75, height: height * 0.75)
+                    .clipShape(RoundedRectangle(cornerRadius: height * 0.175, style: .continuous))
+                    .padding(.horizontal, height * 0.25)
             } else {
                 Image("Logo")
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 10)
+                    .frame(height: height * 0.5)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, height * 0.3)
             }
         }
-            .frame(height: 20)
+            .frame(height: height)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
                     .fill(Color.black.opacity(0.92))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
                     }
                     .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)

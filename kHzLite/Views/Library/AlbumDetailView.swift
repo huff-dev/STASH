@@ -159,15 +159,6 @@ struct AlbumDetailView: View {
             .allowsHitTesting(false)
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if album.source == .appleMusic {
-                        AppleMusicBadge()
-                    } else {
-                        StashFolderBadge(showsAppIcon: true)
-                    }
-                }
-                .padding(.bottom, 5)
-
                 Text(album.title)
                     .font(Theme.font(24, weight: .bold))
                     .foregroundStyle(.primary)
@@ -202,10 +193,20 @@ struct AlbumDetailView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .padding(.top, 3)
 
-                Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
-                    .font(Theme.font(13, weight: .regular))
-                    .foregroundStyle(Theme.secondaryText)
-                    .padding(.top, 1)
+                HStack(alignment: .center, spacing: 8) {
+                    Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
+                        .font(Theme.font(13, weight: .regular))
+                        .foregroundStyle(Theme.secondaryText)
+
+                    Spacer(minLength: 8)
+
+                    if album.source == .appleMusic {
+                        AppleMusicBadge()
+                    } else {
+                        StashFolderBadge(showsAppIcon: true, height: 26)
+                    }
+                }
+                .padding(.top, 4)
             }
             .padding(.horizontal, Theme.horizontalPadding)
             .padding(.bottom, 14)
