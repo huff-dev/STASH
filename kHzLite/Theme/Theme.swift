@@ -265,29 +265,52 @@ private struct TapOnlyButtonBody: View {
 
 // MARK: - Badge shine
 
-/// Endless left-to-right specular sweep for compact source badges.
+/// Periodic left-to-right diagonal specular sweep for compact source badges.
 private struct BadgeShineModifier: ViewModifier {
     let cornerRadius: CGFloat
     let highlight: Color
-    var duration: Double = 2.2
+    var cycleDuration: Double = 5.5
+    var sweepDuration: Double = 0.8
+
+    @State private var startDate = Date()
 
     func body(content: Content) -> some View {
         content.overlay {
             TimelineView(.animation) { timeline in
                 GeometryReader { proxy in
                     let width = max(proxy.size.width, 1)
-                    let bandWidth = width * 0.75
-                    let phase = timeline.date.timeIntervalSinceReferenceDate
-                        .truncatingRemainder(dividingBy: duration) / duration
-                    let x = -bandWidth + CGFloat(phase) * (width + bandWidth)
+                    let height = max(proxy.size.height, 1)
+                    let bandWidth = width * 0.48
+                    let elapsed = max(0, timeline.date.timeIntervalSince(startDate))
+                    let cycle = max(cycleDuration, 0.1)
+                    let sweep = min(max(sweepDuration, 0.1), cycle)
+                    let cycleTime = elapsed.truncatingRemainder(dividingBy: cycle)
+                    let progress: CGFloat? = cycleTime < sweep
+                        ? CGFloat(cycleTime / sweep)
+                        : nil
 
-                    LinearGradient(
-                        colors: [highlight.opacity(0), highlight, highlight.opacity(0)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: bandWidth, height: proxy.size.height)
-                    .offset(x: x)
+                    ZStack {
+                        if let progress {
+                            let x = -width / 2 - bandWidth / 2
+                                + progress * (width + bandWidth)
+
+                            LinearGradient(
+                                stops: [
+                                    .init(color: highlight.opacity(0), location: 0.0),
+                                    .init(color: highlight.opacity(0.55), location: 0.34),
+                                    .init(color: highlight, location: 0.50),
+                                    .init(color: highlight.opacity(0.55), location: 0.66),
+                                    .init(color: highlight.opacity(0), location: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: bandWidth, height: height * 2)
+                            .rotationEffect(.degrees(18))
+                            .offset(x: x)
+                        }
+                    }
+                    .frame(width: width, height: height)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -297,7 +320,19 @@ private struct BadgeShineModifier: ViewModifier {
 }
 
 extension View {
-    func badgeShine(cornerRadius: CGFloat, highlight: Color, duration: Double = 2.2) -> some View {
-        modifier(BadgeShineModifier(cornerRadius: cornerRadius, highlight: highlight, duration: duration))
+    func badgeShine(
+        cornerRadius: CGFloat,
+        highlight: Color,
+        cycleDuration: Double = 5.5,
+        sweepDuration: Double = 0.8
+    ) -> some View {
+        modifier(
+            BadgeShineModifier(
+                cornerRadius: cornerRadius,
+                highlight: highlight,
+                cycleDuration: cycleDuration,
+                sweepDuration: sweepDuration
+            )
+        )
     }
 }
