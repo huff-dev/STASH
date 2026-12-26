@@ -16,8 +16,6 @@ struct RouteDestination: View {
             PlaylistsView()
         case .favorites:
             FavoritesView()
-        case .wireless:
-            WirelessPlaceholderView()
         case .album(let id):
             AlbumDetailView(albumID: id)
         case .artist(let id):
@@ -25,25 +23,5 @@ struct RouteDestination: View {
         case .playlist(let id):
             PlaylistDetailView(playlistID: id)
         }
-    }
-}
-
-/// Blank destination opened from the Home wireless icon.
-private struct WirelessPlaceholderView: View {
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-
-            ScreenTopBar(
-                onBack: { router.pop() },
-                title: "",
-                showsCompactTitle: false
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .edgeSwipeToGoBack { router.pop() }
-        .hideSystemNavigationBar()
     }
 }

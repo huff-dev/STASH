@@ -99,6 +99,10 @@ struct RootView: View {
                 LibraryView()
             }
 
+            Tab(MainTab.wireless.title, systemImage: MainTab.wireless.symbolName, value: MainTab.wireless) {
+                WirelessTabView()
+            }
+
             Tab("Search", systemImage: "magnifyingglass", value: MainTab.search) {
                 SearchView()
             }
@@ -112,5 +116,14 @@ struct RootView: View {
             openNowPlaying()
         }
         .background(MiniPlayerZoomSource())
+    }
+}
+
+/// Blank page for the wireless navigation bar entry.
+private struct WirelessTabView: View {
+    var body: some View {
+        ZStack {
+            Theme.background.ignoresSafeArea()
+        }
     }
 }

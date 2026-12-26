@@ -109,12 +109,8 @@ private struct HomeContent: View {
             // Sticky Home search button stays fixed at the top-right corner while the
             // slideshow and sections scroll/pull underneath.
             VStack {
-                HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center) {
                     Spacer(minLength: 0)
-
-                    CircleIconButton(systemName: "antenna.radiowaves.left.and.right", accessibilityLabel: "Wireless") {
-                        router.push(.wireless)
-                    }
 
                     CircleIconButton(systemName: "magnifyingglass", accessibilityLabel: "Search") {
                         router.focusSearch()

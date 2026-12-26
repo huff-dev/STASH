@@ -4,6 +4,7 @@ import Observation
 enum MainTab: String, CaseIterable, Identifiable {
     case home
     case library
+    case wireless
     case search
 
     var id: String { rawValue }
@@ -12,6 +13,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Home"
         case .library: return "Library"
+        case .wireless: return "Wireless"
         case .search: return "Search"
         }
     }
@@ -20,6 +22,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "house.fill"
         case .library: return "music.note.list"
+        case .wireless: return "antenna.radiowaves.left.and.right"
         case .search: return "magnifyingglass"
         }
     }
@@ -31,7 +34,6 @@ enum AppRoute: Hashable {
     case artists
     case playlists
     case favorites
-    case wireless
     case album(UInt64)
     case artist(UInt64)
     case playlist(UInt64)
@@ -92,6 +94,7 @@ final class AppRouter {
         switch selectedTab {
         case .home: homePath.append(route)
         case .library: libraryPath.append(route)
+        case .wireless: break
         case .search: searchPath.append(route)
         }
     }
@@ -107,6 +110,8 @@ final class AppRouter {
             if !homePath.isEmpty { homePath.removeLast() }
         case .library:
             if !libraryPath.isEmpty { libraryPath.removeLast() }
+        case .wireless:
+            break
         case .search:
             if !searchPath.isEmpty { searchPath.removeLast() }
         }
@@ -120,6 +125,7 @@ final class AppRouter {
         switch tab {
         case .home: homePath.removeAll()
         case .library: libraryPath.removeAll()
+        case .wireless: break
         case .search: searchPath.removeAll()
         }
     }
