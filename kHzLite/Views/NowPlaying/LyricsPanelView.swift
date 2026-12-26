@@ -136,7 +136,7 @@ private struct LyricLine: Identifiable {
 
 private enum LyricsParser {
     private static let timestampRegex = try! NSRegularExpression(
-        pattern: #"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]"#
+        pattern: #"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]"#
     )
     private static let wordTagRegex = try! NSRegularExpression(pattern: #"<[^>]+>"#)
 
@@ -228,9 +228,9 @@ private struct SyncedLyricsView: View {
 
     @State private var activeLineIndex: Int?
     // Stable high-frequency publisher: recreating it on every SwiftUI body
-    // evaluation would cancel pending updates. 30 Hz keeps line transitions
+    // evaluation would cancel pending updates. 60 Hz keeps line transitions
     // within a frame or two of their timestamps.
-    private static let timer = Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
+    private static let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     init(lyrics: String) {
         let parsed = LyricsParser.parse(lyrics)
@@ -245,9 +245,8 @@ private struct SyncedLyricsView: View {
             var active: Int?
             for line in lines {
                 guard let lineTime = line.time else { continue }
-                // Small lead compensates for poll/animation latency without making
-                // lines visibly early.
-                if lineTime <= time + 0.02 {
+                // Strictly advance only once the line's timestamp has been reached.
+                if lineTime <= time {
                     active = line.id
                 } else {
                     break
@@ -306,7 +305,7 @@ private struct SyncedLyricsView: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .animation(.spring(response: 0.62, dampingFraction: 0.88), value: activeLineIndex)
+            .animation(.spring(response: 0.45, dampingFraction: 0.88), value: activeLineIndex)
             .mask {
                 LinearGradient(
                     stops: [
