@@ -276,7 +276,7 @@ private struct SyncedLyricsView: View {
     var body: some View {
         GeometryReader { proxy in
             let current = activeLineIndex ?? 0
-            let slotHeight = min(88, max(54, proxy.size.height * 0.30))
+            let slotHeight = min(68, max(44, proxy.size.height * 0.22))
 
             ZStack {
                 ForEach(lines) { line in
