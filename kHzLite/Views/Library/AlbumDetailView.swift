@@ -205,7 +205,7 @@ struct AlbumDetailView: View {
                             .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
                     } else {
                         StashFolderBadge(showsAppIcon: false, height: 26)
-                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.92))
+                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
                     }
                 }
                 .padding(.top, 4)
