@@ -63,6 +63,8 @@ private struct HomeContent: View {
             .frame(height: 448 + topInset)
             .ignoresSafeArea(edges: .top)
 
+            HeroArtworkBottomMask(heroHeight: 448 + topInset)
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     AlbumSlideshowHeader(
@@ -90,7 +92,6 @@ private struct HomeContent: View {
                     .padding(.bottom, 28)
                     .background(Theme.background)
                 }
-                .limitBottomOverscroll()
             }
             .ignoresSafeArea(edges: .top)
             .scrollIndicators(.hidden)

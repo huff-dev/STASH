@@ -263,111 +263,32 @@ private struct TapOnlyButtonBody: View {
     }
 }
 
-// MARK: - Limited bottom overscroll
+// MARK: - Hero artwork bottom mask
 
-private var stashBottomOverscrollLimiterKey: UInt8 = 0
+/// Keeps pinned hero artwork visible only in the top hero region. A fixed opaque
+/// layer above the artwork (but below the ScrollView) covers the rest of the screen,
+/// so bottom rubber-band overscroll can never reveal the artwork's lower edge.
+struct HeroArtworkBottomMask: View {
+    let heroHeight: CGFloat
+    var fadeHeight: CGFloat = 96
 
-/// Damps vertical bottom overscroll while the user is dragging, then lets
-/// UIScrollView's native bounce animation return to rest when the finger lifts.
-private final class BottomOverscrollLimiter: NSObject {
-    private weak var scrollView: UIScrollView?
-    private let maxOverscroll: CGFloat = 44
-    private var isAdjusting = false
-
-    init(scrollView: UIScrollView) {
-        self.scrollView = scrollView
-        super.init()
-        scrollView.addObserver(self, forKeyPath: "contentOffset", options: [.new], context: nil)
-    }
-
-    override func observeValue(
-        forKeyPath keyPath: String?,
-        of object: Any?,
-        change: [NSKeyValueChangeKey: Any]?,
-        context: UnsafeMutableRawPointer?
-    ) {
-        guard
-            keyPath == "contentOffset",
-            !isAdjusting,
-            let scrollView,
-            scrollView.isTracking || scrollView.isDragging
-        else { return }
-
-        let restingBottom = max(
-            -scrollView.adjustedContentInset.top,
-            scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
-        )
-        let excess = scrollView.contentOffset.y - restingBottom
-        guard excess > 0.5 else { return }
-
-        // Progressive resistance approaching maxOverscroll, rather than a hard stop.
-        let limited = maxOverscroll * excess / (excess + maxOverscroll)
-        var target = scrollView.contentOffset
-        target.y = restingBottom + limited
-        guard abs(target.y - scrollView.contentOffset.y) > 0.25 else { return }
-
-        isAdjusting = true
-        scrollView.setContentOffset(target, animated: false)
-        isAdjusting = false
-    }
-}
-
-private func attachBottomOverscrollLimiter(to scrollView: UIScrollView) {
-    guard objc_getAssociatedObject(scrollView, &stashBottomOverscrollLimiterKey) == nil else { return }
-    let limiter = BottomOverscrollLimiter(scrollView: scrollView)
-    objc_setAssociatedObject(
-        scrollView,
-        &stashBottomOverscrollLimiterKey,
-        limiter,
-        .OBJC_ASSOCIATION_RETAIN_NONATOMIC
-    )
-}
-
-/// Place inside a vertical ScrollView's content; finds that ScrollView through
-/// the UIKit hierarchy and limits only its bottom overscroll.
-private struct BottomOverscrollLimitProbe: UIViewRepresentable {
-    final class ProbeView: UIView {
-        override func didMoveToSuperview() {
-            super.didMoveToSuperview()
-            attachToEnclosingScrollView()
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            attachToEnclosingScrollView()
-        }
-
-        func attachToEnclosingScrollView() {
-            var ancestor = superview
-            while let view = ancestor {
-                if let scrollView = view as? UIScrollView {
-                    attachBottomOverscrollLimiter(to: scrollView)
-                    return
-                }
-                ancestor = view.superview
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
+                Color.clear
+                LinearGradient(
+                    colors: [Theme.background.opacity(0), Theme.background],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: fadeHeight)
             }
+            .frame(height: heroHeight)
+
+            Theme.background
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    func makeUIView(context: Context) -> ProbeView {
-        let view = ProbeView()
-        view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
-        return view
-    }
-
-    func updateUIView(_ uiView: ProbeView, context: Context) {
-        uiView.attachToEnclosingScrollView()
-    }
-}
-
-extension View {
-    /// Limits bottom rubber-band overscroll on the enclosing vertical ScrollView
-    /// while preserving native bounce-back when dragging ends.
-    func limitBottomOverscroll() -> some View {
-        background {
-            BottomOverscrollLimitProbe()
-                .allowsHitTesting(false)
-        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
