@@ -26,14 +26,10 @@ struct FavoriteBadge: View {
 
     var body: some View {
         Image(systemName: "star.fill")
-            .font(.system(size: 8.5, weight: .heavy))
-            .foregroundStyle(Color.black.opacity(0.84))
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Color(hex: "FFD60A"))
             .frame(width: 13, height: 13)
-            .background {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color(hex: "FFD60A"))
-            }
-            .shadow(color: Color(hex: "FFD60A").opacity(lightOnDark ? 0.28 : 0), radius: 2, x: 0, y: 0)
+            .shadow(color: Color(hex: "FFD60A").opacity(lightOnDark ? 0.25 : 0), radius: 1.5, x: 0, y: 0)
             .accessibilityLabel("Favorite")
     }
 }
