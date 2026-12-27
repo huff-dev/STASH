@@ -212,6 +212,7 @@ struct SongsView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .collapsedHeaderBackground(showsCompactTitle)
     }
 
     private var selectedSongsForDeletion: [Song] {

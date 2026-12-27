@@ -64,6 +64,7 @@ struct ArtistDetailView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                    .collapsedHeaderBackground(showsCompactTitle)
                 }
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top

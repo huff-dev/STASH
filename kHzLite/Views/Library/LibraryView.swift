@@ -67,6 +67,7 @@ private struct LibraryHomeContent: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 topBar
                     .frame(maxWidth: .infinity)
+                    .collapsedHeaderBackground(showsCompactTitle)
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top

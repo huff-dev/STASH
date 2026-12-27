@@ -207,6 +207,7 @@ struct ArtistsView: View {
             .accessibilityLabel("Sort artists")
         }
         .frame(maxWidth: .infinity)
+        .collapsedHeaderBackground(showsCompactTitle)
     }
 
     private var searchSlotHeight: CGFloat {

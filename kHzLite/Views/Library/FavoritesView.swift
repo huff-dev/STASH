@@ -50,6 +50,7 @@ struct FavoritesView: View {
                     showsCompactTitle: showsCompactTitle
                 )
                 .frame(maxWidth: .infinity)
+                .collapsedHeaderBackground(showsCompactTitle)
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top

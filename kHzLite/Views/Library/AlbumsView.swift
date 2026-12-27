@@ -256,6 +256,7 @@ struct AlbumsView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .collapsedHeaderBackground(showsCompactTitle)
     }
 
     private var selectedAlbumsForDeletion: [Album] {

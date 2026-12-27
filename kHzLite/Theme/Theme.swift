@@ -118,6 +118,22 @@ extension View {
             .animation(.easeInOut(duration: 0.18), value: collapsed)
     }
 
+    /// Adds a dark blurred backdrop behind a page header only once its title
+    /// collapses during downward scrolling.
+    func collapsedHeaderBackground(_ isCollapsed: Bool) -> some View {
+        background {
+            if isCollapsed {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Color.black.opacity(0.58)
+                }
+                .ignoresSafeArea(edges: .top)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: isCollapsed)
+    }
+
     /// Swipe right from anywhere on the page to pop back to the previous screen.
     /// Requires a clearly horizontal drag (2? wider than vertical) so diagonal
     /// vertical scrolling does not accidentally navigate back. Navigation triggers as

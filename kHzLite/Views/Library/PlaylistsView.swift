@@ -279,6 +279,7 @@ struct PlaylistsView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .collapsedHeaderBackground(showsCompactTitle)
     }
 
     private var deleteDialogTitle: String {
