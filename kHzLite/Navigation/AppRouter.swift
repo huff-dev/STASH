@@ -13,7 +13,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Home"
         case .library: return "Library"
-        case .wireless: return "Wireless"
+        case .wireless: return "Transfer"
         case .search: return "Search"
         }
     }
