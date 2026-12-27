@@ -316,7 +316,7 @@ struct AlbumDetailView: View {
             let hasAnimatedArtwork = library.albumAnimatedArtworkURL(for: album.id) != nil
             Label(
                 hasAnimatedArtwork ? "Replace Animated Artwork" : "Set Animated Artwork",
-                systemImage: "livephoto"
+                systemImage: hasAnimatedArtwork ? "arrow.triangle.2.circlepath" : "livephoto"
             )
         }
         if library.albumAnimatedArtworkURL(for: album.id) != nil {
