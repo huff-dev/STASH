@@ -577,6 +577,8 @@ final class LibraryStore {
 
     // MARK: Custom animated album artwork
 
+    static let maxAnimatedArtworkBytes: Int64 = 50 * 1024 * 1024
+
     private static func albumAnimationDirectory() -> URL? {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
             .appendingPathComponent("Album Animations", isDirectory: true)
@@ -601,6 +603,12 @@ final class LibraryStore {
             if didAccess {
                 sourceURL.stopAccessingSecurityScopedResource()
             }
+        }
+
+        if let fileSize = (try? sourceURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+           Int64(fileSize) > Self.maxAnimatedArtworkBytes {
+            errorMessage = "Animated album artwork must be 50 MB or smaller."
+            return false
         }
 
         guard let directory = Self.albumAnimationDirectory(),

@@ -26,9 +26,9 @@ struct FavoriteBadge: View {
 
     var body: some View {
         Image(systemName: "star.fill")
-            .font(.system(size: 12, weight: .bold))
+            .font(.system(size: 10, weight: .bold))
             .foregroundStyle(Color(hex: "FFD60A"))
-            .frame(width: 13, height: 13)
+            .frame(width: 11, height: 11)
             .shadow(color: Color(hex: "FFD60A").opacity(lightOnDark ? 0.25 : 0), radius: 1.5, x: 0, y: 0)
             .accessibilityLabel("Favorite")
     }

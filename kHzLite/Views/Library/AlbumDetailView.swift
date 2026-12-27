@@ -1,6 +1,8 @@
+import CoreTransferable
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Album detail with a pinned full-bleed artwork hero like the Home slideshow.
 struct AlbumDetailView: View {
@@ -15,6 +17,7 @@ struct AlbumDetailView: View {
     @State private var showsDeleteAlbumConfirmation = false
     @State private var showsAnimatedArtworkPicker = false
     @State private var selectedAnimatedArtworkItem: PhotosPickerItem?
+    @State private var showsAnimatedArtworkTooLargeAlert = false
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -136,17 +139,23 @@ struct AlbumDetailView: View {
             guard let item else { return }
             Task { @MainActor in
                 defer { selectedAnimatedArtworkItem = nil }
-                guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-                let temporaryURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("album-artwork-\(UUID().uuidString).mp4")
                 do {
-                    try data.write(to: temporaryURL, options: .atomic)
-                    library.importAlbumAnimatedArtwork(albumID: albumID, from: temporaryURL)
-                    try? FileManager.default.removeItem(at: temporaryURL)
+                    guard let picked = try await item.loadTransferable(type: PickedAnimatedArtwork.self) else {
+                        return
+                    }
+                    defer { try? FileManager.default.removeItem(at: picked.url) }
+                    library.importAlbumAnimatedArtwork(albumID: albumID, from: picked.url)
+                } catch PickedAnimatedArtwork.PickError.tooLarge {
+                    showsAnimatedArtworkTooLargeAlert = true
                 } catch {
-                    try? FileManager.default.removeItem(at: temporaryURL)
+                    // Ignore cancelled/unreadable picks.
                 }
             }
+        }
+        .alert("Video Too Large", isPresented: $showsAnimatedArtworkTooLargeAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Choose an animated album artwork video that is 50 MB or smaller.")
         }
         .confirmationDialog(
             "Delete Album?",
@@ -381,5 +390,31 @@ private struct AlbumDetailArtworkBackground: View {
             .clipped()
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Receives a selected video as a temporary file URL and rejects oversized files
+/// before copying them out of the Photos picker.
+private struct PickedAnimatedArtwork: Transferable {
+    enum PickError: Error {
+        case tooLarge
+    }
+
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { artwork in
+            SentTransferredFile(artwork.url)
+        } importing: { received in
+            if let fileSize = (try? received.file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+               Int64(fileSize) > LibraryStore.maxAnimatedArtworkBytes {
+                throw PickError.tooLarge
+            }
+            let ext = received.file.pathExtension.isEmpty ? "mp4" : received.file.pathExtension
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent("album-artwork-\(UUID().uuidString).\(ext)")
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedAnimatedArtwork(url: copy)
+        }
     }
 }
