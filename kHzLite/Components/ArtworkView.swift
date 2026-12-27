@@ -519,9 +519,9 @@ struct AnimatedArtworkView: UIViewRepresentable {
         queuePlayer.isMuted = true
         queuePlayer.actionAtItemEnd = .none
         let looper = AVPlayerLooper(player: queuePlayer, templateItem: item)
-        queuePlayer.play()
 
         view.playerLayer.player = queuePlayer
+        queuePlayer.play()
         coordinator.player = queuePlayer
         coordinator.looper = looper
         coordinator.configuredURL = url

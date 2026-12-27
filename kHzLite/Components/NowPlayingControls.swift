@@ -13,6 +13,8 @@ struct FullBleedArtworkBackground: View {
     var localArtworkData: Data? = nil
     var localID: UInt64 = 0
     var localArtworkURL: URL? = nil
+    var animatedArtworkURL: URL? = nil
+    var animationRevision: Int = 0
 
     @State private var image: UIImage?
     @EnvironmentObject private var dragState: NowPlayingDragState
@@ -24,12 +26,16 @@ struct FullBleedArtworkBackground: View {
         item: MPMediaItem?,
         localArtworkData: Data? = nil,
         localID: UInt64 = 0,
-        localArtworkURL: URL? = nil
+        localArtworkURL: URL? = nil,
+        animatedArtworkURL: URL? = nil,
+        animationRevision: Int = 0
     ) {
         self.item = item
         self.localArtworkData = localArtworkData
         self.localID = localID
         self.localArtworkURL = localArtworkURL
+        self.animatedArtworkURL = animatedArtworkURL
+        self.animationRevision = animationRevision
         if localArtworkURL != nil {
             _image = State(initialValue: ArtworkLoader.shared.cachedImage(
                 localFileURL: localArtworkURL,
@@ -60,7 +66,15 @@ struct FullBleedArtworkBackground: View {
             ZStack(alignment: .top) {
                 lowerColor
 
-                if let image {
+                if let animatedArtworkURL {
+                    ParallaxArtworkVideo(
+                        url: animatedArtworkURL,
+                        revision: animationRevision,
+                        width: width,
+                        artworkHeight: artworkHeight,
+                        pullProgress: dragState.pullProgress
+                    )
+                } else if let image {
                     ParallaxArtworkImage(
                         image: image,
                         width: width,
@@ -166,6 +180,31 @@ struct FullBleedArtworkBackground: View {
 /// The backdrop artwork alone observes device motion so only this layer re-renders
 /// while tilting the phone. The extra overscan keeps edges covered during movement
 /// without changing the full-bleed artwork's layout frame.
+private struct ParallaxArtworkVideo: View {
+    let url: URL
+    let revision: Int
+    let width: CGFloat
+    let artworkHeight: CGFloat
+    let pullProgress: CGFloat
+
+    @EnvironmentObject private var motion: MotionParallaxController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let parallax = reduceMotion ? CGPoint.zero : motion.offset
+        let minimumZoom: CGFloat = 0.90
+        let overscan: CGFloat = 1.0 / minimumZoom
+        let pullZoom = max(minimumZoom, 1 - min(max(pullProgress, 0), 1) * 0.10)
+
+        AnimatedArtworkView(url: url, revision: revision)
+            .frame(width: width * overscan, height: artworkHeight * overscan)
+            .scaleEffect(pullZoom, anchor: .center)
+            .offset(x: parallax.x * 10, y: parallax.y * 8)
+            .frame(width: width, height: artworkHeight)
+            .clipped()
+    }
+}
+
 private struct ParallaxArtworkImage: View {
     let image: UIImage
     let width: CGFloat

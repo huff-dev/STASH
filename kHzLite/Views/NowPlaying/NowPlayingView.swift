@@ -82,7 +82,9 @@ struct NowPlayingView: View {
                 item: song.mediaItem,
                 localArtworkData: song.localArtworkData,
                 localID: song.id,
-                localArtworkURL: song.localArtworkFileURL
+                localArtworkURL: song.localArtworkFileURL,
+                animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
+                animationRevision: library.albumAnimationRevision
             )
             .id(song.id)
 
