@@ -26,6 +26,7 @@ private struct HomeContent: View {
     @State private var slideshowAlbums: [Album] = []
     @State private var slideshowIndex = 0
     @State private var pullDistance: CGFloat = 0
+    @State private var scrollOffset: CGFloat = 0
     @State private var lastSourceSignature = ""
 
     private var sourceSignature: String {
@@ -58,7 +59,8 @@ private struct HomeContent: View {
                 albums: slideshowAlbums,
                 index: slideshowIndex,
                 topInset: topInset,
-                pullDistance: pullDistance
+                pullDistance: pullDistance,
+                scrollOffset: scrollOffset
             )
             .frame(height: 448 + topInset)
             .ignoresSafeArea(edges: .top)
@@ -103,6 +105,10 @@ private struct HomeContent: View {
                 let distance = max(0, -offset)
                 if abs(distance - pullDistance) > 0.5 {
                     pullDistance = distance
+                }
+                let scrolled = max(0, offset)
+                if abs(scrolled - scrollOffset) > 0.5 {
+                    scrollOffset = scrolled
                 }
             }
 
@@ -386,11 +392,16 @@ private struct AlbumSlideshowBackground: View {
     let index: Int
     let topInset: CGFloat
     let pullDistance: CGFloat
+    let scrollOffset: CGFloat
 
-    private var pullZoomScale: CGFloat {
-        guard pullDistance > 0 else { return 1 }
+    private var artworkScale: CGFloat {
         let height = max(448 + topInset, 1)
-        return max(0.86, 1 - min(pullDistance / height, 0.14))
+        if pullDistance > 0 {
+            return 1 + pullDistance / height
+        }
+        guard scrollOffset > 0 else { return 1 }
+        let progress = min(scrollOffset / height, 1)
+        return max(0.84, 1 - progress * 0.16)
     }
 
     var body: some View {
@@ -412,7 +423,7 @@ private struct AlbumSlideshowBackground: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.9), value: index)
-                .scaleEffect(pullZoomScale, anchor: .center)
+                .scaleEffect(artworkScale, anchor: .top)
             }
         }
         .allowsHitTesting(false)

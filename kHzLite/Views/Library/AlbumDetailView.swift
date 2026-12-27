@@ -10,6 +10,7 @@ struct AlbumDetailView: View {
     @Environment(LibraryStore.self) private var library
     @State private var showsCompactTitle = false
     @State private var pullDistance: CGFloat = 0
+    @State private var scrollOffset: CGFloat = 0
     @State private var showsDeleteAlbumConfirmation = false
 
     private var album: Album? { library.album(id: albumID) }
@@ -38,7 +39,8 @@ struct AlbumDetailView: View {
                     AlbumDetailArtworkBackground(
                         album: album,
                         topInset: topInset,
-                        pullDistance: pullDistance
+                        pullDistance: pullDistance,
+                        scrollOffset: scrollOffset
                     )
                     .frame(height: 448 + topInset)
                     .frame(maxWidth: .infinity, alignment: .top)
@@ -86,6 +88,10 @@ struct AlbumDetailView: View {
                         let distance = max(0, -offset)
                         if abs(distance - pullDistance) > 0.5 {
                             pullDistance = distance
+                        }
+                        let scrolled = max(0, offset)
+                        if abs(scrolled - scrollOffset) > 0.5 {
+                            scrollOffset = scrolled
                         }
                     }
 
@@ -293,12 +299,18 @@ private struct AlbumDetailArtworkBackground: View {
     let album: Album
     let topInset: CGFloat
     let pullDistance: CGFloat
+    let scrollOffset: CGFloat
 
-    /// Same pull-down zoom used by the Home slideshow artwork.
-    private var pullZoomScale: CGFloat {
-        guard pullDistance > 0 else { return 1 }
+    /// Pulling down zooms the artwork in to keep its lower edge covered, while
+    /// scrolling down the page zooms the pinned artwork out.
+    private var artworkScale: CGFloat {
         let height = max(448 + topInset, 1)
-        return max(0.86, 1 - min(pullDistance / height, 0.14))
+        if pullDistance > 0 {
+            return 1 + pullDistance / height
+        }
+        guard scrollOffset > 0 else { return 1 }
+        let progress = min(scrollOffset / height, 1)
+        return max(0.84, 1 - progress * 0.16)
     }
 
     var body: some View {
@@ -310,7 +322,7 @@ private struct AlbumDetailArtworkBackground: View {
                 localID: album.id,
                 localArtworkURL: album.artworkFileURL
             )
-            .scaleEffect(pullZoomScale, anchor: .center)
+            .scaleEffect(artworkScale, anchor: .top)
         }
         .allowsHitTesting(false)
     }
