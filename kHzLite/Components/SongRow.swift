@@ -26,9 +26,9 @@ struct FavoriteBadge: View {
 
     var body: some View {
         Image(systemName: "star.fill")
-            .font(.system(size: 10, weight: .bold))
+            .font(.system(size: 8, weight: .bold))
             .foregroundStyle(Color(hex: "FFD60A"))
-            .frame(width: 11, height: 11)
+            .frame(width: 9, height: 9)
             .shadow(color: Color(hex: "FFD60A").opacity(lightOnDark ? 0.25 : 0), radius: 1.5, x: 0, y: 0)
             .accessibilityLabel("Favorite")
     }
@@ -302,6 +302,14 @@ struct SongRow: View {
             }
         }
         .frame(height: 56)
+        .overlay(alignment: .leading) {
+            if isFavorite && !isSelectionMode {
+                FavoriteBadge()
+                    .offset(x: -14)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .opacity(isSelectionMode && !isSelectable ? 0.45 : 1)
     }
 
@@ -335,13 +343,6 @@ struct SongRow: View {
             }
         }
         .frame(width: 46, height: 46)
-        .overlay {
-            if isFavorite {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(hex: "FFD60A"), lineWidth: 1.5)
-                    .allowsHitTesting(false)
-            }
-        }
         .overlay(alignment: .topTrailing) {
             if showsAppleMusicBadge {
                 if song.isAppleMusic {
