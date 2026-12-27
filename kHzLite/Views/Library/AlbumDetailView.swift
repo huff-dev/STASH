@@ -1,6 +1,6 @@
+import PhotosUI
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 /// Album detail with a pinned full-bleed artwork hero like the Home slideshow.
 struct AlbumDetailView: View {
@@ -14,6 +14,7 @@ struct AlbumDetailView: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var showsDeleteAlbumConfirmation = false
     @State private var showsAnimatedArtworkPicker = false
+    @State private var selectedAnimatedArtworkItem: PhotosPickerItem?
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -126,13 +127,26 @@ struct AlbumDetailView: View {
         // swipe-right and the back button remain.
         .edgeSwipeToGoBack { router.pop() }
         .hideSystemNavigationBar()
-        .fileImporter(
+        .photosPicker(
             isPresented: $showsAnimatedArtworkPicker,
-            allowedContentTypes: [.mpeg4Movie],
-            allowsMultipleSelection: false
-        ) { result in
-            guard case .success(let urls) = result, let url = urls.first else { return }
-            library.importAlbumAnimatedArtwork(albumID: albumID, from: url)
+            selection: $selectedAnimatedArtworkItem,
+            matching: .videos
+        )
+        .onChange(of: selectedAnimatedArtworkItem) { _, item in
+            guard let item else { return }
+            Task { @MainActor in
+                defer { selectedAnimatedArtworkItem = nil }
+                guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+                let temporaryURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("album-artwork-\(UUID().uuidString).mp4")
+                do {
+                    try data.write(to: temporaryURL, options: .atomic)
+                    library.importAlbumAnimatedArtwork(albumID: albumID, from: temporaryURL)
+                    try? FileManager.default.removeItem(at: temporaryURL)
+                } catch {
+                    try? FileManager.default.removeItem(at: temporaryURL)
+                }
+            }
         }
         .confirmationDialog(
             "Delete Album?",
