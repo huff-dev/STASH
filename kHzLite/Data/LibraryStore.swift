@@ -46,6 +46,7 @@ final class LibraryStore {
     private(set) var recentlyAddedAlbums: [Album] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
+    private(set) var albumAnimationRevision = 0
     private(set) var loadGeneration = 0
     private(set) var errorMessage: String?
 
@@ -572,6 +573,63 @@ final class LibraryStore {
             if let oldURL { try? FileManager.default.removeItem(at: oldURL) }
         }
         rebuildDerivedLibrary()
+    }
+
+    // MARK: Custom animated album artwork
+
+    private static func albumAnimationDirectory() -> URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Album Animations", isDirectory: true)
+    }
+
+    private static func albumAnimationFileURL(for albumID: MPMediaEntityPersistentID) -> URL? {
+        albumAnimationDirectory()?.appendingPathComponent("\(albumID).mp4")
+    }
+
+    /// Returns the stored MP4 animated artwork for an album, if one exists.
+    func albumAnimatedArtworkURL(for albumID: MPMediaEntityPersistentID) -> URL? {
+        _ = albumAnimationRevision
+        guard let url = Self.albumAnimationFileURL(for: albumID),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return url
+    }
+
+    @discardableResult
+    func importAlbumAnimatedArtwork(albumID: MPMediaEntityPersistentID, from sourceURL: URL) -> Bool {
+        let didAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if didAccess {
+                sourceURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        guard let directory = Self.albumAnimationDirectory(),
+              let destination = Self.albumAnimationFileURL(for: albumID) else { return false }
+
+        let fileManager = FileManager.default
+        let temporary = directory.appendingPathComponent(".import-\(UUID().uuidString).mp4")
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try fileManager.copyItem(at: sourceURL, to: temporary)
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.removeItem(at: destination)
+            }
+            try fileManager.moveItem(at: temporary, to: destination)
+            albumAnimationRevision += 1
+            return true
+        } catch {
+            try? fileManager.removeItem(at: temporary)
+            errorMessage = "Couldn't import animated album artwork."
+            return false
+        }
+    }
+
+    func removeAlbumAnimatedArtwork(albumID: MPMediaEntityPersistentID) {
+        guard let url = Self.albumAnimationFileURL(for: albumID) else { return }
+        if FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        albumAnimationRevision += 1
     }
 
     // MARK: Permanently deleting Stash folder files

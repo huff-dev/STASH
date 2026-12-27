@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Album detail with a pinned full-bleed artwork hero like the Home slideshow.
 struct AlbumDetailView: View {
@@ -12,6 +13,7 @@ struct AlbumDetailView: View {
     @State private var pullDistance: CGFloat = 0
     @State private var scrollOffset: CGFloat = 0
     @State private var showsDeleteAlbumConfirmation = false
+    @State private var showsAnimatedArtworkPicker = false
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -40,7 +42,9 @@ struct AlbumDetailView: View {
                         album: album,
                         topInset: topInset,
                         pullDistance: pullDistance,
-                        scrollOffset: scrollOffset
+                        scrollOffset: scrollOffset,
+                        animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
+                        animationRevision: library.albumAnimationRevision
                     )
                     .frame(height: 448 + topInset)
                     .frame(maxWidth: .infinity, alignment: .top)
@@ -122,6 +126,14 @@ struct AlbumDetailView: View {
         // swipe-right and the back button remain.
         .edgeSwipeToGoBack { router.pop() }
         .hideSystemNavigationBar()
+        .fileImporter(
+            isPresented: $showsAnimatedArtworkPicker,
+            allowedContentTypes: [.mpeg4Movie],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let url = urls.first else { return }
+            library.importAlbumAnimatedArtwork(albumID: albumID, from: url)
+        }
         .confirmationDialog(
             "Delete Album?",
             isPresented: $showsDeleteAlbumConfirmation,
@@ -271,6 +283,23 @@ struct AlbumDetailView: View {
         } label: {
             Label("Add to Queue", systemImage: "text.badge.plus")
         }
+        Divider()
+        Button {
+            showsAnimatedArtworkPicker = true
+        } label: {
+            let hasAnimatedArtwork = library.albumAnimatedArtworkURL(for: album.id) != nil
+            Label(
+                hasAnimatedArtwork ? "Replace Animated Artwork" : "Set Animated Artwork",
+                systemImage: "livephoto"
+            )
+        }
+        if library.albumAnimatedArtworkURL(for: album.id) != nil {
+            Button {
+                library.removeAlbumAnimatedArtwork(albumID: album.id)
+            } label: {
+                Label("Remove Animated Artwork", systemImage: "trash")
+            }
+        }
         if let artistID = album.artistID {
             Divider()
             Button {
@@ -296,6 +325,8 @@ private struct AlbumDetailArtworkBackground: View {
     let topInset: CGFloat
     let pullDistance: CGFloat
     let scrollOffset: CGFloat
+    let animatedArtworkURL: URL?
+    let animationRevision: Int
 
     private let minimumArtworkScale: CGFloat = 0.90
 
@@ -315,12 +346,17 @@ private struct AlbumDetailArtworkBackground: View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
                 Theme.background
-                FillArtworkView(
-                    item: album.artworkItem,
-                    localArtworkData: album.artworkData,
-                    localID: album.id,
-                    localArtworkURL: album.artworkFileURL
-                )
+                ZStack {
+                    FillArtworkView(
+                        item: album.artworkItem,
+                        localArtworkData: album.artworkData,
+                        localID: album.id,
+                        localArtworkURL: album.artworkFileURL
+                    )
+                    if let animatedArtworkURL {
+                        AnimatedArtworkView(url: animatedArtworkURL, revision: animationRevision)
+                    }
+                }
                 .frame(
                     width: proxy.size.width / minimumArtworkScale,
                     height: proxy.size.height / minimumArtworkScale

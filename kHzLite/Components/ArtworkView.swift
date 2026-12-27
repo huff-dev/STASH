@@ -1,3 +1,4 @@
+import AVFoundation
 import MediaPlayer
 import SwiftUI
 import UIKit
@@ -460,5 +461,70 @@ struct NowPlayingBackdrop: View {
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+// MARK: - Animated album artwork
+
+/// Looping, muted MP4 artwork layer used for user-supplied animated album covers.
+struct AnimatedArtworkView: UIViewRepresentable {
+    let url: URL
+    var revision: Int = 0
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+
+    final class Coordinator {
+        var player: AVQueuePlayer?
+        var looper: AVPlayerLooper?
+        var configuredURL: URL?
+        var configuredRevision: Int = -1
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.backgroundColor = .clear
+        view.playerLayer.videoGravity = .resizeAspectFill
+        configure(view: view, coordinator: context.coordinator)
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerView, context: Context) {
+        if context.coordinator.configuredURL != url ||
+            context.coordinator.configuredRevision != revision {
+            configure(view: uiView, coordinator: context.coordinator)
+        }
+    }
+
+    static func dismantleUIView(_ uiView: PlayerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        coordinator.player?.replaceCurrentItem(with: nil)
+        coordinator.looper?.disableLooping()
+        uiView.playerLayer.player = nil
+    }
+
+    private func configure(view: PlayerView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        coordinator.player?.replaceCurrentItem(with: nil)
+        coordinator.looper?.disableLooping()
+
+        let item = AVPlayerItem(url: url)
+        let queuePlayer = AVQueuePlayer()
+        queuePlayer.isMuted = true
+        queuePlayer.actionAtItemEnd = .none
+        let looper = AVPlayerLooper(player: queuePlayer, templateItem: item)
+        queuePlayer.play()
+
+        view.playerLayer.player = queuePlayer
+        coordinator.player = queuePlayer
+        coordinator.looper = looper
+        coordinator.configuredURL = url
+        coordinator.configuredRevision = revision
     }
 }
