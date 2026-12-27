@@ -74,7 +74,6 @@ struct MediaCard: View {
     var localID: UInt64 = 0
     var localArtworkURL: URL? = nil
     var isExplicit: Bool = false
-    var isFavorite: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -105,9 +104,6 @@ struct MediaCard: View {
                     if isExplicit {
                         ExplicitBadge()
                     }
-                    if isFavorite {
-                        FavoriteBadge()
-                    }
                 }
                 .frame(height: 20, alignment: .leading)
                 if let subtitle, !subtitle.isEmpty {
@@ -125,7 +121,6 @@ struct MediaCard: View {
 }
 
 struct AlbumCard: View {
-    @Environment(LibraryStore.self) private var library
     let album: Album
     var showsAppleMusicBadge: Bool = false
 
@@ -139,8 +134,7 @@ struct AlbumCard: View {
             localArtworkData: album.artworkData,
             localID: album.id,
             localArtworkURL: album.artworkFileURL,
-            isExplicit: album.isExplicit,
-            isFavorite: album.songs.contains(where: { library.isFavorite($0) })
+            isExplicit: album.isExplicit
         )
     }
 }

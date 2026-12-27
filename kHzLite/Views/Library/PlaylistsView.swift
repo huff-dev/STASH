@@ -143,8 +143,7 @@ struct PlaylistsView: View {
                                         showsAppleMusicBadge: !playlist.isCustom,
                                         showsStashBadge: playlist.isCustom,
                                         localID: playlist.id,
-                                        localArtworkURL: playlist.artworkFileURL,
-                                        isFavorite: playlist.songs.contains(where: { library.isFavorite($0) })
+                                        localArtworkURL: playlist.artworkFileURL
                                     )
                                     .overlay(alignment: .topLeading) {
                                         if isSelecting {

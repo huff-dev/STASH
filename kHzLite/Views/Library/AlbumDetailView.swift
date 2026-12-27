@@ -194,10 +194,6 @@ struct AlbumDetailView: View {
                         Text("•")
                         ExplicitBadge()
                     }
-                    if album.songs.contains(where: { library.isFavorite($0) }) {
-                        Text("•")
-                        FavoriteBadge()
-                    }
                 }
                 .font(Theme.font(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
