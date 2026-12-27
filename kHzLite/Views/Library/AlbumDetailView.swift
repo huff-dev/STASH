@@ -144,9 +144,12 @@ struct AlbumDetailView: View {
                         return
                     }
                     defer { try? FileManager.default.removeItem(at: picked.url) }
+                    if let fileSize = (try? picked.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+                       Int64(fileSize) > LibraryStore.maxAnimatedArtworkBytes {
+                        showsAnimatedArtworkTooLargeAlert = true
+                        return
+                    }
                     library.importAlbumAnimatedArtwork(albumID: albumID, from: picked.url)
-                } catch PickedAnimatedArtwork.PickError.tooLarge {
-                    showsAnimatedArtworkTooLargeAlert = true
                 } catch {
                     // Ignore cancelled/unreadable picks.
                 }
@@ -393,23 +396,14 @@ private struct AlbumDetailArtworkBackground: View {
     }
 }
 
-/// Receives a selected video as a temporary file URL and rejects oversized files
-/// before copying them out of the Photos picker.
+/// Receives a selected video as a temporary file URL without loading it into memory.
 private struct PickedAnimatedArtwork: Transferable {
-    enum PickError: Error {
-        case tooLarge
-    }
-
     let url: URL
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { artwork in
             SentTransferredFile(artwork.url)
         } importing: { received in
-            if let fileSize = (try? received.file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-               Int64(fileSize) > LibraryStore.maxAnimatedArtworkBytes {
-                throw PickError.tooLarge
-            }
             let ext = received.file.pathExtension.isEmpty ? "mp4" : received.file.pathExtension
             let copy = FileManager.default.temporaryDirectory
                 .appendingPathComponent("album-artwork-\(UUID().uuidString).\(ext)")
