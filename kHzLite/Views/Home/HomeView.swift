@@ -201,7 +201,7 @@ private struct HomeContent: View {
                 router.push(.favorites)
             }
 
-            SongList(songs: Array(favorites.prefix(5))) { song in
+            SongList(songs: Array(favorites.prefix(5)), showsFavoriteStar: false) { song in
                 player.play(song, from: favorites)
             }
         }
@@ -232,7 +232,7 @@ private struct HomeContent: View {
                     }
                 }
             } else {
-                SongList(songs: Array(recentSongs.prefix(5))) { song in
+                SongList(songs: Array(recentSongs.prefix(5)), showsFavoriteStar: false) { song in
                     player.play(song, from: recentSongs)
                 }
             }

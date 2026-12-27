@@ -238,6 +238,7 @@ struct SongRow: View {
     let isSelectionMode: Bool
     let isSelected: Bool
     let isSelectable: Bool
+    let showsFavoriteStar: Bool
     let onToggleSelection: () -> Void
     let onPlay: () -> Void
     let onPlayNext: () -> Void
@@ -303,7 +304,7 @@ struct SongRow: View {
         }
         .frame(height: 56)
         .overlay(alignment: .leading) {
-            if isFavorite && !isSelectionMode {
+            if isFavorite && showsFavoriteStar && !isSelectionMode {
                 FavoriteBadge()
                     .offset(x: -14)
                     .allowsHitTesting(false)
@@ -518,6 +519,7 @@ struct SongList: View {
     let showsTrackNumber: Bool
     let playlistID: MPMediaEntityPersistentID?
     let selectionMode: Binding<Set<MPMediaEntityPersistentID>>?
+    let showsFavoriteStar: Bool
 
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
@@ -534,6 +536,7 @@ struct SongList: View {
         showsTrackNumber: Bool = false,
         playlistID: MPMediaEntityPersistentID? = nil,
         selectionMode: Binding<Set<MPMediaEntityPersistentID>>? = nil,
+        showsFavoriteStar: Bool = true,
         onPlay: @escaping (Song) -> Void
     ) {
         self.songs = songs
@@ -541,6 +544,7 @@ struct SongList: View {
         self.showsTrackNumber = showsTrackNumber
         self.playlistID = playlistID
         self.selectionMode = selectionMode
+        self.showsFavoriteStar = showsFavoriteStar
         self.onPlay = onPlay
     }
 
@@ -580,6 +584,7 @@ struct SongList: View {
                     isSelectionMode: isSelecting,
                     isSelected: isSelected,
                     isSelectable: isSelectable,
+                    showsFavoriteStar: showsFavoriteStar,
                     onToggleSelection: {
                         guard let selectionMode, isSelectable else { return }
                         if selectionMode.wrappedValue.contains(song.id) {
