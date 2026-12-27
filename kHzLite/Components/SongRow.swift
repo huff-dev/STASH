@@ -335,6 +335,13 @@ struct SongRow: View {
             }
         }
         .frame(width: 46, height: 46)
+        .overlay {
+            if isFavorite {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color(hex: "FFD60A"), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if showsAppleMusicBadge {
                 if song.isAppleMusic {
@@ -358,9 +365,6 @@ struct SongRow: View {
                     .truncationMode(.tail)
                 if song.isExplicit {
                     ExplicitBadge()
-                }
-                if isFavorite {
-                    FavoriteBadge()
                 }
             }
             .frame(height: 20, alignment: .leading)

@@ -395,6 +395,13 @@ private struct AlbumSlideshowBackground: View {
 
     private let minimumArtworkScale: CGFloat = 0.90
 
+    private var scrollProgress: CGFloat {
+        guard pullDistance == 0, scrollOffset > 0 else { return 0 }
+        let height = max(448 + topInset, 1)
+        let progress = min(scrollOffset / height, 1)
+        return progress * progress * (3 - 2 * progress)
+    }
+
     private var artworkScale: CGFloat {
         let height = max(448 + topInset, 1)
         if pullDistance > 0 {
@@ -403,6 +410,10 @@ private struct AlbumSlideshowBackground: View {
         guard scrollOffset > 0 else { return 1 }
         let progress = min(scrollOffset / height, 1)
         return max(minimumArtworkScale, 1 - progress * 0.10)
+    }
+
+    private var artworkBlur: CGFloat {
+        scrollProgress * 12
     }
 
     var body: some View {
@@ -430,6 +441,7 @@ private struct AlbumSlideshowBackground: View {
                     )
                     .animation(.easeInOut(duration: 0.9), value: index)
                     .scaleEffect(artworkScale, anchor: .top)
+                    .blur(radius: artworkBlur, opaque: true)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)

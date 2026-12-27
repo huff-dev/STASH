@@ -368,6 +368,14 @@ private struct AlbumDetailArtworkBackground: View {
         return max(minimumArtworkScale, 1 - progress * 0.10)
     }
 
+    private var artworkBlur: CGFloat {
+        guard pullDistance == 0, scrollOffset > 0 else { return 0 }
+        let height = max(448 + topInset, 1)
+        let progress = min(scrollOffset / height, 1)
+        let eased = progress * progress * (3 - 2 * progress)
+        return eased * 12
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
@@ -388,6 +396,7 @@ private struct AlbumDetailArtworkBackground: View {
                     height: proxy.size.height / minimumArtworkScale
                 )
                 .scaleEffect(artworkScale, anchor: .top)
+                .blur(radius: artworkBlur, opaque: true)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             .clipped()
