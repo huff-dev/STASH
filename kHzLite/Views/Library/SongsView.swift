@@ -17,6 +17,9 @@ struct SongsView: View {
     @State private var showSearch = false
     @State private var showsCompactTitle = false
     @State private var searchCollapse: CGFloat = 0
+    @State private var isSelecting = false
+    @State private var selectedSongIDs: Set<UInt64> = []
+    @State private var showsDeleteConfirmation = false
     private let searchFieldHeight: CGFloat = 42
     private let searchCollapseHeight: CGFloat = 54
 
@@ -116,6 +119,8 @@ struct SongsView: View {
                         onShuffle: { player.playAll(displayedSongs, shuffled: true) }
                     )
                     .padding(.top, 6)
+                    .allowsHitTesting(!isSelecting)
+                    .opacity(isSelecting ? 0.35 : 1)
 
                     if displayedSongs.isEmpty {
                         EmptyStateView(
@@ -124,7 +129,10 @@ struct SongsView: View {
                             message: "No songs in your Apple Music library match \u{201C}\(trimmedQuery)\u{201D}."
                         )
                     } else {
-                        SongList(songs: displayedSongs) { song in
+                        SongList(
+                            songs: displayedSongs,
+                            selectionMode: isSelecting ? $selectedSongIDs : nil
+                        ) { song in
                             player.play(song, from: displayedSongs)
                         }
                         .padding(.top, 10)
@@ -147,35 +155,107 @@ struct SongsView: View {
             }
             }
         }
-        .edgeSwipeToGoBack { router.pop() }
+        .edgeSwipeToGoBack { handleBack() }
         .hideSystemNavigationBar()
+        .confirmationDialog(
+            deleteDialogTitle,
+            isPresented: $showsDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(selectedSongIDs.count == 1 ? "Delete Song" : "Delete Songs", role: .destructive) {
+                deleteSelectedSongs()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the selected audio files from your Stash folder.")
+        }
     }
 
     private var header: some View {
         ScreenTopBar(
-            onBack: { router.pop() },
-            title: "Songs",
-            showsCompactTitle: showsCompactTitle
+            onBack: { handleBack() },
+            title: isSelecting ? "Select Songs" : "Songs",
+            showsCompactTitle: isSelecting || showsCompactTitle
         ) {
             CapsuleActionBar {
-                Menu {
-                    sortMenu
-                } label: {
-                    BarIconLabel(systemName: "line.3.horizontal.decrease")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sort songs")
+                if isSelecting {
+                    Button {
+                        showsDeleteConfirmation = true
+                    } label: {
+                        Text(selectedSongIDs.isEmpty ? "Delete" : "Delete (\(selectedSongIDs.count))")
+                            .font(Theme.font(15, weight: .semibold))
+                            .foregroundStyle(selectedSongIDs.isEmpty ? Theme.tertiaryText : Color.red)
+                            .padding(.horizontal, 12)
+                            .frame(height: 46)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(selectedSongIDs.isEmpty)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete selected songs")
+                } else {
+                    Menu {
+                        sortMenu
+                    } label: {
+                        BarIconLabel(systemName: "line.3.horizontal.decrease")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sort songs")
 
-                Menu {
-                    optionsMenu
-                } label: {
-                    BarIconLabel(systemName: "ellipsis")
+                    Menu {
+                        optionsMenu
+                    } label: {
+                        BarIconLabel(systemName: "ellipsis")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Song options")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Song options")
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var selectedSongsForDeletion: [Song] {
+        library.songs.filter { selectedSongIDs.contains($0.id) && $0.source == .folder }
+    }
+
+    private var deleteDialogTitle: String {
+        let count = selectedSongIDs.count
+        return "Delete \(count) \(count == 1 ? "Song" : "Songs")?"
+    }
+
+    private func enterSelectionMode() {
+        selectedSongIDs.removeAll()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = true
+        }
+    }
+
+    private func exitSelectionMode() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = false
+            selectedSongIDs.removeAll()
+        }
+    }
+
+    private func handleBack() {
+        if isSelecting {
+            exitSelectionMode()
+        } else {
+            router.pop()
+        }
+    }
+
+    private func deleteSelectedSongs() {
+        let targets = selectedSongsForDeletion
+        guard !targets.isEmpty else {
+            exitSelectionMode()
+            return
+        }
+        let deleted = library.deleteFolderSongs(targets)
+        if !deleted.isEmpty {
+            player.removeDeletedSongs(deleted)
+        }
+        exitSelectionMode()
     }
 
     private var searchSlotHeight: CGFloat {
@@ -233,6 +313,14 @@ struct SongsView: View {
             player.playAll(displayedSongs, shuffled: true)
         } label: {
             Label("Shuffle All", systemImage: "shuffle")
+        }
+        if displayedSongs.contains(where: { $0.source == .folder }) {
+            Divider()
+            Button {
+                enterSelectionMode()
+            } label: {
+                Label("Select Songs", systemImage: "checkmark.circle")
+            }
         }
         Divider()
         Button {

@@ -205,7 +205,8 @@ private struct SearchContent: View {
                             localArtworkData: album.artworkData,
                             localID: album.id,
                             localArtworkURL: album.artworkFileURL,
-                            isExplicit: album.isExplicit
+                            isExplicit: album.isExplicit,
+                            isFavorite: album.songs.contains(where: { library.isFavorite($0) })
                         )
                     }
                     .buttonStyle(PressableButtonStyle())

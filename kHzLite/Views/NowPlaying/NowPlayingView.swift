@@ -165,6 +165,9 @@ struct NowPlayingView: View {
                         if song.isExplicit {
                             ExplicitBadge(lightOnDark: true)
                         }
+                        if favorite {
+                            FavoriteBadge(lightOnDark: true)
+                        }
                     }
                     .frame(height: 24, alignment: .leading)
                 }

@@ -10,6 +10,9 @@ struct AlbumsView: View {
     @State private var showSearch = false
     @State private var showsCompactTitle = false
     @State private var searchCollapse: CGFloat = 0
+    @State private var isSelecting = false
+    @State private var selectedAlbumIDs: Set<UInt64> = []
+    @State private var showsDeleteConfirmation = false
     private let searchFieldHeight: CGFloat = 42
     private let searchCollapseHeight: CGFloat = 54
     @AppStorage("stash.albums.sort.v2") private var storedSort = AlbumSort.recentlyAdded.rawValue
@@ -112,6 +115,8 @@ struct AlbumsView: View {
                         onShuffle: { player.playAll(displayedSongs, shuffled: true) }
                     )
                     .padding(.top, 6)
+                    .allowsHitTesting(!isSelecting)
+                    .opacity(isSelecting ? 0.35 : 1)
 
                     if displayedAlbums.isEmpty {
                         EmptyStateView(
@@ -122,10 +127,31 @@ struct AlbumsView: View {
                     } else {
                         LazyVGrid(columns: columns, spacing: 22) {
                             ForEach(displayedAlbums) { album in
+                                let isSelected = selectedAlbumIDs.contains(album.id)
+                                let isSelectable = album.source == .folder
                                 Button {
-                                    router.push(.album(album.id))
+                                    if isSelecting {
+                                        guard isSelectable else { return }
+                                        if isSelected {
+                                            selectedAlbumIDs.remove(album.id)
+                                        } else {
+                                            selectedAlbumIDs.insert(album.id)
+                                        }
+                                    } else {
+                                        router.push(.album(album.id))
+                                    }
                                 } label: {
                                     AlbumCard(album: album, showsAppleMusicBadge: true)
+                                        .overlay(alignment: .topLeading) {
+                                            if isSelecting {
+                                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                    .font(.system(size: 24, weight: .semibold))
+                                                    .foregroundStyle(isSelected ? Theme.accent : Color.white)
+                                                    .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
+                                                    .padding(8)
+                                            }
+                                        }
+                                        .opacity(isSelecting && !isSelectable ? 0.45 : 1)
                                 }
                                 .buttonStyle(PressableButtonStyle())
                                 .contextMenu {
@@ -169,8 +195,20 @@ struct AlbumsView: View {
             }
             }
         }
-        .edgeSwipeToGoBack { router.pop() }
+        .edgeSwipeToGoBack { handleBack() }
         .hideSystemNavigationBar()
+        .confirmationDialog(
+            deleteDialogTitle,
+            isPresented: $showsDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(selectedAlbumIDs.count == 1 ? "Delete Album" : "Delete Albums", role: .destructive) {
+                deleteSelectedAlbums()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes all audio files for the selected albums from your Stash folder.")
+        }
     }
 
     private var trimmedQuery: String {
@@ -179,29 +217,89 @@ struct AlbumsView: View {
 
     private var header: some View {
         ScreenTopBar(
-            onBack: { router.pop() },
-            title: "Albums",
-            showsCompactTitle: showsCompactTitle
+            onBack: { handleBack() },
+            title: isSelecting ? "Select Albums" : "Albums",
+            showsCompactTitle: isSelecting || showsCompactTitle
         ) {
             CapsuleActionBar {
-                Menu {
-                    sortMenu
-                } label: {
-                    BarIconLabel(systemName: "line.3.horizontal.decrease")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sort albums")
+                if isSelecting {
+                    Button {
+                        showsDeleteConfirmation = true
+                    } label: {
+                        Text(selectedAlbumIDs.isEmpty ? "Delete" : "Delete (\(selectedAlbumIDs.count))")
+                            .font(Theme.font(15, weight: .semibold))
+                            .foregroundStyle(selectedAlbumIDs.isEmpty ? Theme.tertiaryText : Color.red)
+                            .padding(.horizontal, 12)
+                            .frame(height: 46)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(selectedAlbumIDs.isEmpty)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete selected albums")
+                } else {
+                    Menu {
+                        sortMenu
+                    } label: {
+                        BarIconLabel(systemName: "line.3.horizontal.decrease")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sort albums")
 
-                Menu {
-                    optionsMenu
-                } label: {
-                    BarIconLabel(systemName: "ellipsis")
+                    Menu {
+                        optionsMenu
+                    } label: {
+                        BarIconLabel(systemName: "ellipsis")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Album options")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Album options")
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var selectedAlbumsForDeletion: [Album] {
+        library.albums.filter { selectedAlbumIDs.contains($0.id) && $0.source == .folder }
+    }
+
+    private var deleteDialogTitle: String {
+        let count = selectedAlbumIDs.count
+        return "Delete \(count) \(count == 1 ? "Album" : "Albums")?"
+    }
+
+    private func enterSelectionMode() {
+        selectedAlbumIDs.removeAll()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = true
+        }
+    }
+
+    private func exitSelectionMode() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = false
+            selectedAlbumIDs.removeAll()
+        }
+    }
+
+    private func handleBack() {
+        if isSelecting {
+            exitSelectionMode()
+        } else {
+            router.pop()
+        }
+    }
+
+    private func deleteSelectedAlbums() {
+        let albums = selectedAlbumsForDeletion
+        guard !albums.isEmpty else {
+            exitSelectionMode()
+            return
+        }
+        let deleted = library.deleteFolderSongs(albums.flatMap(\.songs))
+        if !deleted.isEmpty {
+            player.removeDeletedSongs(deleted)
+        }
+        exitSelectionMode()
     }
 
     /// Pull down at the top to reveal the reference-style search bar; scrolling into
@@ -268,6 +366,15 @@ struct AlbumsView: View {
         } label: {
             Label("Show Songs", systemImage: "music.note")
         }
+        if displayedAlbums.contains(where: { $0.source == .folder }) {
+            Divider()
+            Button {
+                enterSelectionMode()
+            } label: {
+                Label("Select Albums", systemImage: "checkmark.circle")
+            }
+        }
+        Divider()
         Button {
             library.loadLibrary()
         } label: {

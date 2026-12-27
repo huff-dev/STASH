@@ -20,6 +20,24 @@ struct ExplicitBadge: View {
     }
 }
 
+/// Small golden star badge for favorited songs, matching the explicit badge.
+struct FavoriteBadge: View {
+    var lightOnDark: Bool = false
+
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: 8.5, weight: .heavy))
+            .foregroundStyle(Color.black.opacity(0.84))
+            .frame(width: 13, height: 13)
+            .background {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(Color(hex: "FFD60A"))
+            }
+            .shadow(color: Color(hex: "FFD60A").opacity(lightOnDark ? 0.28 : 0), radius: 2, x: 0, y: 0)
+            .accessibilityLabel("Favorite")
+    }
+}
+
 // MARK: - Equalizer indicator
 
 struct EqualizerBars: View {
@@ -60,6 +78,7 @@ struct MediaCard: View {
     var localID: UInt64 = 0
     var localArtworkURL: URL? = nil
     var isExplicit: Bool = false
+    var isFavorite: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -90,6 +109,9 @@ struct MediaCard: View {
                     if isExplicit {
                         ExplicitBadge()
                     }
+                    if isFavorite {
+                        FavoriteBadge()
+                    }
                 }
                 .frame(height: 20, alignment: .leading)
                 if let subtitle, !subtitle.isEmpty {
@@ -107,6 +129,7 @@ struct MediaCard: View {
 }
 
 struct AlbumCard: View {
+    @Environment(LibraryStore.self) private var library
     let album: Album
     var showsAppleMusicBadge: Bool = false
 
@@ -120,7 +143,8 @@ struct AlbumCard: View {
             localArtworkData: album.artworkData,
             localID: album.id,
             localArtworkURL: album.artworkFileURL,
-            isExplicit: album.isExplicit
+            isExplicit: album.isExplicit,
+            isFavorite: album.songs.contains(where: { library.isFavorite($0) })
         )
     }
 }
@@ -221,6 +245,10 @@ struct SongRow: View {
     let onNewPlaylistWithSong: () -> Void
     let onRemoveFromPlaylist: (() -> Void)?
     let onDelete: (() -> Void)?
+    let isSelectionMode: Bool
+    let isSelected: Bool
+    let isSelectable: Bool
+    let onToggleSelection: () -> Void
     let onPlay: () -> Void
     let onPlayNext: () -> Void
     let onAddToQueue: () -> Void
@@ -229,7 +257,19 @@ struct SongRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: onPlay) {
+            if isSelectionMode {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(
+                        isSelected
+                            ? Theme.accent
+                            : (isSelectable ? Theme.secondaryText : Theme.tertiaryText)
+                    )
+                    .frame(width: 24, height: 40)
+                    .accessibilityHidden(true)
+            }
+
+            Button(action: isSelectionMode ? onToggleSelection : onPlay) {
                 HStack(spacing: 12) {
                     if showsTrackNumber {
                         trackNumberLabel
@@ -242,31 +282,37 @@ struct SongRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(TapOnlyButtonStyle())
+            .disabled(isSelectionMode && !isSelectable)
             .accessibilityLabel(
-                showsTrackNumber
-                    ? "Track \(trackNumber), \(song.title), \(song.artistName)"
-                    : "\(song.title), \(song.artistName)"
+                isSelectionMode
+                    ? (isSelected ? "Deselect \(song.title)" : "Select \(song.title)")
+                    : (showsTrackNumber
+                        ? "Track \(trackNumber), \(song.title), \(song.artistName)"
+                        : "\(song.title), \(song.artistName)")
             )
-            .accessibilityHint("Plays this song")
+            .accessibilityHint(isSelectionMode ? "Toggles selection" : "Plays this song")
 
-            if isActive && isPlaying {
-                EqualizerBars()
-                    .padding(.trailing, 2)
-            }
+            if !isSelectionMode {
+                if isActive && isPlaying {
+                    EqualizerBars()
+                        .padding(.trailing, 2)
+                }
 
-            Menu {
-                menuContent
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Color.primary.opacity(0.9))
-                    .frame(width: 28, height: 40)
-                    .contentShape(Rectangle())
+                Menu {
+                    menuContent
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                        .frame(width: 28, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More options for \(song.title)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("More options for \(song.title)")
         }
         .frame(height: 56)
+        .opacity(isSelectionMode && !isSelectable ? 0.45 : 1)
     }
 
     private var trackNumberLabel: some View {
@@ -322,6 +368,9 @@ struct SongRow: View {
                     .truncationMode(.tail)
                 if song.isExplicit {
                     ExplicitBadge()
+                }
+                if isFavorite {
+                    FavoriteBadge()
                 }
             }
             .frame(height: 20, alignment: .leading)
@@ -473,6 +522,7 @@ struct SongList: View {
     let showsAppleMusicBadge: Bool
     let showsTrackNumber: Bool
     let playlistID: MPMediaEntityPersistentID?
+    let selectionMode: Binding<Set<MPMediaEntityPersistentID>>?
 
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
@@ -488,12 +538,14 @@ struct SongList: View {
         showsAppleMusicBadge: Bool = true,
         showsTrackNumber: Bool = false,
         playlistID: MPMediaEntityPersistentID? = nil,
+        selectionMode: Binding<Set<MPMediaEntityPersistentID>>? = nil,
         onPlay: @escaping (Song) -> Void
     ) {
         self.songs = songs
         self.showsAppleMusicBadge = showsAppleMusicBadge
         self.showsTrackNumber = showsTrackNumber
         self.playlistID = playlistID
+        self.selectionMode = selectionMode
         self.onPlay = onPlay
     }
 
@@ -504,6 +556,9 @@ struct SongList: View {
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                let isSelecting = selectionMode != nil
+                let isSelectable = song.source == .folder
+                let isSelected = selectionMode?.wrappedValue.contains(song.id) ?? false
                 SongRow(
                     song: song,
                     isActive: player.currentSong?.id == song.id,
@@ -527,6 +582,17 @@ struct SongList: View {
                     onDelete: song.source == .folder ? {
                         pendingDeletionSong = song
                     } : nil,
+                    isSelectionMode: isSelecting,
+                    isSelected: isSelected,
+                    isSelectable: isSelectable,
+                    onToggleSelection: {
+                        guard let selectionMode, isSelectable else { return }
+                        if selectionMode.wrappedValue.contains(song.id) {
+                            selectionMode.wrappedValue.remove(song.id)
+                        } else {
+                            selectionMode.wrappedValue.insert(song.id)
+                        }
+                    },
                     onPlay: { onPlay(song) },
                     onPlayNext: { player.playNext(song) },
                     onAddToQueue: { player.addToQueue(song) },

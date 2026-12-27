@@ -178,13 +178,13 @@ private struct ParallaxArtworkImage: View {
     var body: some View {
         let parallax = reduceMotion ? CGPoint.zero : motion.offset
         let overscan: CGFloat = 1.08
-        let pullZoom = 1 + min(max(pullProgress, 0), 1) * 0.22
+        let pullZoom = max(0.84, 1 - min(max(pullProgress, 0), 1) * 0.14)
 
         Image(uiImage: image)
             .resizable()
             .scaledToFill()
             .frame(width: width * overscan, height: artworkHeight * overscan)
-            .scaleEffect(pullZoom, anchor: .top)
+            .scaleEffect(pullZoom, anchor: .center)
             .offset(x: parallax.x * 10, y: parallax.y * 8)
             .frame(width: width, height: artworkHeight)
             .clipped()

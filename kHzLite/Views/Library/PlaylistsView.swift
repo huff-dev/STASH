@@ -21,6 +21,9 @@ struct PlaylistsView: View {
     @State private var showSearch = false
     @State private var showsCompactTitle = false
     @State private var searchCollapse: CGFloat = 0
+    @State private var isSelecting = false
+    @State private var selectedPlaylistIDs: Set<UInt64> = []
+    @State private var showsDeleteConfirmation = false
     private let searchFieldHeight: CGFloat = 42
     private let searchCollapseHeight: CGFloat = 56
 
@@ -119,8 +122,19 @@ struct PlaylistsView: View {
                     } else {
                         LazyVGrid(columns: columns, spacing: 22) {
                             ForEach(displayedPlaylists) { playlist in
+                                let isSelected = selectedPlaylistIDs.contains(playlist.id)
+                                let isSelectable = playlist.isCustom
                                 Button {
-                                    router.push(.playlist(playlist.id))
+                                    if isSelecting {
+                                        guard isSelectable else { return }
+                                        if isSelected {
+                                            selectedPlaylistIDs.remove(playlist.id)
+                                        } else {
+                                            selectedPlaylistIDs.insert(playlist.id)
+                                        }
+                                    } else {
+                                        router.push(.playlist(playlist.id))
+                                    }
                                 } label: {
                                     MediaCard(
                                         artworkItem: playlist.artworkItem,
@@ -129,8 +143,19 @@ struct PlaylistsView: View {
                                         showsAppleMusicBadge: !playlist.isCustom,
                                         showsStashBadge: playlist.isCustom,
                                         localID: playlist.id,
-                                        localArtworkURL: playlist.artworkFileURL
+                                        localArtworkURL: playlist.artworkFileURL,
+                                        isFavorite: playlist.songs.contains(where: { library.isFavorite($0) })
                                     )
+                                    .overlay(alignment: .topLeading) {
+                                        if isSelecting {
+                                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                .font(.system(size: 24, weight: .semibold))
+                                                .foregroundStyle(isSelected ? Theme.accent : Color.white)
+                                                .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
+                                                .padding(8)
+                                        }
+                                    }
+                                    .opacity(isSelecting && !isSelectable ? 0.45 : 1)
                                 }
                                 .buttonStyle(PressableButtonStyle())
                                 .contextMenu {
@@ -174,7 +199,7 @@ struct PlaylistsView: View {
             }
             }
         }
-        .edgeSwipeToGoBack { router.pop() }
+        .edgeSwipeToGoBack { handleBack() }
         .hideSystemNavigationBar()
         .alert("New Playlist", isPresented: $showsNewPlaylistAlert) {
             TextField("Playlist name", text: $newPlaylistName)
@@ -190,42 +215,109 @@ struct PlaylistsView: View {
         } message: {
             Text("Create a Stash playlist that can mix Apple Music and folder songs.")
         }
+        .confirmationDialog(
+            deleteDialogTitle,
+            isPresented: $showsDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(selectedPlaylistIDs.count == 1 ? "Delete Playlist" : "Delete Playlists", role: .destructive) {
+                deleteSelectedPlaylists()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the selected Stash playlists and their covers. Songs stay in your library.")
+        }
     }
 
     private var header: some View {
         ScreenTopBar(
-            onBack: { router.pop() },
-            title: "Playlists",
-            showsCompactTitle: showsCompactTitle
+            onBack: { handleBack() },
+            title: isSelecting ? "Select Playlists" : "Playlists",
+            showsCompactTitle: isSelecting || showsCompactTitle
         ) {
             CapsuleActionBar {
-                Button {
-                    newPlaylistName = ""
-                    showsNewPlaylistAlert = true
-                } label: {
-                    BarIconLabel(systemName: "plus")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New Playlist")
+                if isSelecting {
+                    Button {
+                        showsDeleteConfirmation = true
+                    } label: {
+                        Text(selectedPlaylistIDs.isEmpty ? "Delete" : "Delete (\(selectedPlaylistIDs.count))")
+                            .font(Theme.font(15, weight: .semibold))
+                            .foregroundStyle(selectedPlaylistIDs.isEmpty ? Theme.tertiaryText : Color.red)
+                            .padding(.horizontal, 12)
+                            .frame(height: 46)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(selectedPlaylistIDs.isEmpty)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete selected playlists")
+                } else {
+                    Button {
+                        newPlaylistName = ""
+                        showsNewPlaylistAlert = true
+                    } label: {
+                        BarIconLabel(systemName: "plus")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("New Playlist")
 
-                Menu {
-                    sortMenu
-                } label: {
-                    BarIconLabel(systemName: "line.3.horizontal.decrease")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sort playlists")
+                    Menu {
+                        sortMenu
+                    } label: {
+                        BarIconLabel(systemName: "line.3.horizontal.decrease")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sort playlists")
 
-                Menu {
-                    optionsMenu
-                } label: {
-                    BarIconLabel(systemName: "ellipsis")
+                    Menu {
+                        optionsMenu
+                    } label: {
+                        BarIconLabel(systemName: "ellipsis")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Playlist options")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Playlist options")
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var deleteDialogTitle: String {
+        let count = selectedPlaylistIDs.count
+        return "Delete \(count) \(count == 1 ? "Playlist" : "Playlists")?"
+    }
+
+    private func enterSelectionMode() {
+        selectedPlaylistIDs.removeAll()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = true
+        }
+    }
+
+    private func exitSelectionMode() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isSelecting = false
+            selectedPlaylistIDs.removeAll()
+        }
+    }
+
+    private func handleBack() {
+        if isSelecting {
+            exitSelectionMode()
+        } else {
+            router.pop()
+        }
+    }
+
+    private func deleteSelectedPlaylists() {
+        let ids = selectedPlaylistIDs
+        guard !ids.isEmpty else {
+            exitSelectionMode()
+            return
+        }
+        for id in ids {
+            library.deleteCustomPlaylist(id: id)
+        }
+        exitSelectionMode()
     }
 
     private var searchSlotHeight: CGFloat {
@@ -290,6 +382,14 @@ struct PlaylistsView: View {
             player.playAll(allPlaylistSongs, shuffled: true)
         } label: {
             Label("Shuffle All", systemImage: "shuffle")
+        }
+        if displayedPlaylists.contains(where: { $0.isCustom }) {
+            Divider()
+            Button {
+                enterSelectionMode()
+            } label: {
+                Label("Select Playlists", systemImage: "checkmark.circle")
+            }
         }
         Divider()
         Button {

@@ -349,7 +349,8 @@ private struct HomeContent: View {
                                     showsAppleMusicBadge: !playlist.isCustom,
                                     showsStashBadge: playlist.isCustom,
                                     localID: playlist.id,
-                                    localArtworkURL: playlist.artworkFileURL
+                                    localArtworkURL: playlist.artworkFileURL,
+                                    isFavorite: playlist.songs.contains(where: { library.isFavorite($0) })
                                 )
                                 .frame(width: 160, alignment: .leading)
                             }
@@ -389,7 +390,7 @@ private struct AlbumSlideshowBackground: View {
     private var pullZoomScale: CGFloat {
         guard pullDistance > 0 else { return 1 }
         let height = max(448 + topInset, 1)
-        return 1 + pullDistance / height
+        return max(0.86, 1 - min(pullDistance / height, 0.14))
     }
 
     var body: some View {
@@ -411,7 +412,7 @@ private struct AlbumSlideshowBackground: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.9), value: index)
-                .scaleEffect(pullZoomScale, anchor: .top)
+                .scaleEffect(pullZoomScale, anchor: .center)
             }
         }
         .allowsHitTesting(false)

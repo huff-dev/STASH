@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 /// Playlist detail for both read-only Apple Music playlists and editable Stash playlists.
 struct PlaylistDetailView: View {
@@ -10,6 +11,7 @@ struct PlaylistDetailView: View {
     @Environment(LibraryStore.self) private var library
 
     @State private var showsCompactTitle = false
+    @State private var pullDistance: CGFloat = 0
     @State private var showsRenameAlert = false
     @State private var renameText = ""
     @State private var showsCoverPicker = false
@@ -18,43 +20,85 @@ struct PlaylistDetailView: View {
 
     private var playlist: Playlist? { library.playlist(id: playlistID) }
 
+    @MainActor
+    private var topSafeAreaInset: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
-        ZStack {
+        let topInset = topSafeAreaInset
+
+        ZStack(alignment: .top) {
             Theme.background.ignoresSafeArea()
 
             if let playlist {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        header(playlist)
+                ZStack(alignment: .top) {
+                    Theme.background.ignoresSafeArea()
 
-                        PlayShuffleRow(
-                            onPlay: { player.playAll(playlist.songs) },
-                            onShuffle: { player.playAll(playlist.songs, shuffled: true) }
-                        )
-                        .padding(.top, 18)
+                    PlaylistDetailArtworkBackground(
+                        playlist: playlist,
+                        topInset: topInset,
+                        pullDistance: pullDistance
+                    )
+                    .frame(height: 448 + topInset)
+                    .frame(maxWidth: .infinity, alignment: .top)
 
-                        if playlist.songs.isEmpty {
-                            EmptyStateView(
-                                systemName: "music.note",
-                                title: "Empty Playlist",
-                                message: "This playlist has no playable songs in your library."
-                            )
-                        } else {
-                            SongList(
-                                songs: playlist.songs,
-                                playlistID: playlist.isCustom ? playlist.id : nil
-                            ) { song in
-                                player.play(song, from: playlist.songs)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            playlistHero(playlist)
+                                .frame(height: 448 + topInset)
+
+                            VStack(alignment: .leading, spacing: 0) {
+                                PlayShuffleRow(
+                                    onPlay: { player.playAll(playlist.songs) },
+                                    onShuffle: { player.playAll(playlist.songs, shuffled: true) }
+                                )
+                                .padding(.top, 18)
+
+                                if playlist.songs.isEmpty {
+                                    EmptyStateView(
+                                        systemName: "music.note",
+                                        title: "Empty Playlist",
+                                        message: "This playlist has no playable songs in your library."
+                                    )
+                                } else {
+                                    SongList(
+                                        songs: playlist.songs,
+                                        playlistID: playlist.isCustom ? playlist.id : nil
+                                    ) { song in
+                                        player.play(song, from: playlist.songs)
+                                    }
+                                    .padding(.top, 14)
+
+                                    footer(playlist)
+                                }
                             }
-                            .padding(.top, 14)
-
-                            footer(playlist)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(alignment: .top) {
+                                Theme.background
+                                    .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
+                            }
                         }
                     }
-                }
-                .scrollIndicators(.hidden)
-                .floatingBarInset()
-                .safeAreaInset(edge: .top, spacing: 0) {
+                    .scrollIndicators(.hidden)
+                    .floatingBarInset()
+                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.contentOffset.y + geometry.contentInsets.top
+                    } action: { _, offset in
+                        let collapsed = offset > 250
+                        if collapsed != showsCompactTitle {
+                            showsCompactTitle = collapsed
+                        }
+                        let distance = max(0, -offset)
+                        if abs(distance - pullDistance) > 0.5 {
+                            pullDistance = distance
+                        }
+                    }
+
                     ScreenTopBar(
                         onBack: { router.pop() },
                         title: playlist.title,
@@ -71,15 +115,9 @@ struct PlaylistDetailView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                    .padding(.top, topInset)
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
-                } action: { _, offset in
-                    let collapsed = offset > 250
-                    if collapsed != showsCompactTitle {
-                        showsCompactTitle = collapsed
-                    }
-                }
+                .ignoresSafeArea(edges: .top)
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
@@ -119,32 +157,24 @@ struct PlaylistDetailView: View {
         }
     }
 
-    private func header(_ playlist: Playlist) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(
-                item: playlist.artworkItem,
-                cornerRadius: 16,
-                pixelSize: 640,
-                localID: playlist.id,
-                localArtworkURL: playlist.artworkFileURL
+    private func playlistHero(_ playlist: Playlist) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .clear, location: 0.40),
+                    .init(color: Theme.background.opacity(0.30), location: 0.60),
+                    .init(color: Theme.background.opacity(0.84), location: 0.84),
+                    .init(color: Theme.background, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
             )
-                .frame(width: 248, height: 248)
-                .overlay(alignment: .topTrailing) {
-                    if playlist.isCustom {
-                        StashFolderBadge(showsAppIcon: true)
-                            .padding(8)
-                    } else {
-                        AppleMusicBadge()
-                            .padding(8)
-                    }
-                }
-                .shadow(color: .black.opacity(0.52), radius: 26, x: 0, y: 14)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+            .allowsHitTesting(false)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(playlist.title)
-                    .font(Theme.font(26, weight: .bold))
+                    .font(Theme.font(24, weight: .bold))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
@@ -152,19 +182,30 @@ struct PlaylistDetailView: View {
                 Text(playlist.isCustom ? "Stash playlist" : "Apple Music playlist")
                     .font(Theme.font(15, weight: .regular))
                     .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
 
-                HStack(spacing: 6) {
-                    Text("\(playlist.songs.count) \(playlist.songs.count == 1 ? "song" : "songs")")
-                    Text("·")
-                    Text(playlist.totalDuration.compactDuration)
+                HStack(alignment: .center, spacing: 8) {
+                    Text("\(playlist.songs.count) \(playlist.songs.count == 1 ? "song" : "songs") • \(playlist.totalDuration.compactDuration)")
+                        .font(Theme.font(13, weight: .regular))
+                        .foregroundStyle(Theme.secondaryText)
+
+                    Spacer(minLength: 8)
+
+                    if playlist.isCustom {
+                        StashFolderBadge(showsAppIcon: false, height: 26)
+                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                    } else {
+                        AppleMusicBadge()
+                            .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
+                    }
                 }
-                .font(Theme.font(14, weight: .medium))
-                .foregroundStyle(Theme.secondaryText)
+                .padding(.top, 4)
             }
             .padding(.horizontal, Theme.horizontalPadding)
-            .padding(.top, 22)
+            .padding(.bottom, 14)
             .collapsingLargeTitle(showsCompactTitle)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 
     private func footer(_ playlist: Playlist) -> some View {
@@ -244,5 +285,31 @@ struct PlaylistDetailView: View {
                 Label("Refresh Library", systemImage: "arrow.clockwise")
             }
         }
+    }
+}
+
+/// Pinned full-bleed playlist artwork layer behind the playlist detail ScrollView.
+private struct PlaylistDetailArtworkBackground: View {
+    let playlist: Playlist
+    let topInset: CGFloat
+    let pullDistance: CGFloat
+
+    private var pullZoomScale: CGFloat {
+        guard pullDistance > 0 else { return 1 }
+        let height = max(448 + topInset, 1)
+        return max(0.86, 1 - min(pullDistance / height, 0.14))
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.background
+            FillArtworkView(
+                item: playlist.artworkItem,
+                localID: playlist.id,
+                localArtworkURL: playlist.artworkFileURL
+            )
+            .scaleEffect(pullZoomScale, anchor: .center)
+        }
+        .allowsHitTesting(false)
     }
 }

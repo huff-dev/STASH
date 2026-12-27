@@ -249,7 +249,8 @@ private struct LibraryHomeContent: View {
                                 showsAppleMusicBadge: !playlist.isCustom,
                                 showsStashBadge: playlist.isCustom,
                                 localID: playlist.id,
-                                localArtworkURL: playlist.artworkFileURL
+                                localArtworkURL: playlist.artworkFileURL,
+                                isFavorite: playlist.songs.contains(where: { library.isFavorite($0) })
                             )
                             .frame(width: 164, alignment: .leading)
                         }

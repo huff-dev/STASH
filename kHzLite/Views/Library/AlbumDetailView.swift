@@ -188,6 +188,10 @@ struct AlbumDetailView: View {
                         Text("•")
                         ExplicitBadge()
                     }
+                    if album.songs.contains(where: { library.isFavorite($0) }) {
+                        Text("•")
+                        FavoriteBadge()
+                    }
                 }
                 .font(Theme.font(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
@@ -294,7 +298,7 @@ private struct AlbumDetailArtworkBackground: View {
     private var pullZoomScale: CGFloat {
         guard pullDistance > 0 else { return 1 }
         let height = max(448 + topInset, 1)
-        return 1 + pullDistance / height
+        return max(0.86, 1 - min(pullDistance / height, 0.14))
     }
 
     var body: some View {
@@ -306,7 +310,7 @@ private struct AlbumDetailArtworkBackground: View {
                 localID: album.id,
                 localArtworkURL: album.artworkFileURL
             )
-            .scaleEffect(pullZoomScale, anchor: .top)
+            .scaleEffect(pullZoomScale, anchor: .center)
         }
         .allowsHitTesting(false)
     }
