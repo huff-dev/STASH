@@ -394,6 +394,8 @@ private struct AlbumSlideshowBackground: View {
     let pullDistance: CGFloat
     let scrollOffset: CGFloat
 
+    private let minimumArtworkScale: CGFloat = 0.90
+
     private var artworkScale: CGFloat {
         let height = max(448 + topInset, 1)
         if pullDistance > 0 {
@@ -401,30 +403,38 @@ private struct AlbumSlideshowBackground: View {
         }
         guard scrollOffset > 0 else { return 1 }
         let progress = min(scrollOffset / height, 1)
-        return max(0.84, 1 - progress * 0.16)
+        return max(minimumArtworkScale, 1 - progress * 0.10)
     }
 
     var body: some View {
-        ZStack {
-            Theme.background
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                Theme.background
 
-            if !albums.isEmpty {
-                ZStack {
-                    ForEach(Array(albums.enumerated()), id: \.element.id) { slideIndex, album in
-                        if slideIndex == index {
-                            FillArtworkView(
-                                item: album.artworkItem,
-                                localArtworkData: album.artworkData,
-                                localID: album.id,
-                                localArtworkURL: album.artworkFileURL
-                            )
-                            .transition(.opacity)
+                if !albums.isEmpty {
+                    ZStack {
+                        ForEach(Array(albums.enumerated()), id: \.element.id) { slideIndex, album in
+                            if slideIndex == index {
+                                FillArtworkView(
+                                    item: album.artworkItem,
+                                    localArtworkData: album.artworkData,
+                                    localID: album.id,
+                                    localArtworkURL: album.artworkFileURL
+                                )
+                                .transition(.opacity)
+                            }
                         }
                     }
+                    .frame(
+                        width: proxy.size.width / minimumArtworkScale,
+                        height: proxy.size.height / minimumArtworkScale
+                    )
+                    .animation(.easeInOut(duration: 0.9), value: index)
+                    .scaleEffect(artworkScale, anchor: .top)
                 }
-                .animation(.easeInOut(duration: 0.9), value: index)
-                .scaleEffect(artworkScale, anchor: .top)
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .clipped()
         }
         .allowsHitTesting(false)
     }

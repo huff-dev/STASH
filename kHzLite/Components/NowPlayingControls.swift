@@ -177,8 +177,9 @@ private struct ParallaxArtworkImage: View {
 
     var body: some View {
         let parallax = reduceMotion ? CGPoint.zero : motion.offset
-        let overscan: CGFloat = 1.08
-        let pullZoom = max(0.84, 1 - min(max(pullProgress, 0), 1) * 0.14)
+        let minimumZoom: CGFloat = 0.90
+        let overscan: CGFloat = 1.0 / minimumZoom
+        let pullZoom = max(minimumZoom, 1 - min(max(pullProgress, 0), 1) * 0.10)
 
         Image(uiImage: image)
             .resizable()

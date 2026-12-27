@@ -301,6 +301,8 @@ private struct PlaylistDetailArtworkBackground: View {
     let pullDistance: CGFloat
     let scrollOffset: CGFloat
 
+    private let minimumArtworkScale: CGFloat = 0.90
+
     private var artworkScale: CGFloat {
         let height = max(448 + topInset, 1)
         if pullDistance > 0 {
@@ -308,18 +310,26 @@ private struct PlaylistDetailArtworkBackground: View {
         }
         guard scrollOffset > 0 else { return 1 }
         let progress = min(scrollOffset / height, 1)
-        return max(0.84, 1 - progress * 0.16)
+        return max(minimumArtworkScale, 1 - progress * 0.10)
     }
 
     var body: some View {
-        ZStack {
-            Theme.background
-            FillArtworkView(
-                item: playlist.artworkItem,
-                localID: playlist.id,
-                localArtworkURL: playlist.artworkFileURL
-            )
-            .scaleEffect(artworkScale, anchor: .top)
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                Theme.background
+                FillArtworkView(
+                    item: playlist.artworkItem,
+                    localID: playlist.id,
+                    localArtworkURL: playlist.artworkFileURL
+                )
+                .frame(
+                    width: proxy.size.width / minimumArtworkScale,
+                    height: proxy.size.height / minimumArtworkScale
+                )
+                .scaleEffect(artworkScale, anchor: .top)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .clipped()
         }
         .allowsHitTesting(false)
     }
