@@ -125,7 +125,7 @@ extension View {
             if isCollapsed {
                 ZStack {
                     Rectangle().fill(.ultraThinMaterial)
-                    Color.black.opacity(0.58)
+                    Color.black.opacity(0.26)
                 }
                 .ignoresSafeArea(edges: .top)
                 .transition(.opacity)
