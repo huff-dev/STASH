@@ -528,3 +528,37 @@ struct AnimatedArtworkView: UIViewRepresentable {
         coordinator.configuredRevision = revision
     }
 }
+
+/// Square album artwork with rounded, soft edges. Uses the looping MP4 cover when
+/// available and falls back to the static cover while it loads.
+struct SquareAlbumArtworkView: View {
+    let item: MPMediaItem?
+    var localArtworkData: Data? = nil
+    var localID: UInt64 = 0
+    var localArtworkURL: URL? = nil
+    var animatedArtworkURL: URL? = nil
+    var animationRevision: Int = 0
+    var size: CGFloat
+    var cornerRadius: CGFloat = 20
+
+    var body: some View {
+        ZStack {
+            FillArtworkView(
+                item: item,
+                localArtworkData: localArtworkData,
+                localID: localID,
+                localArtworkURL: localArtworkURL
+            )
+            if let animatedArtworkURL {
+                AnimatedArtworkView(url: animatedArtworkURL, revision: animationRevision)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.42), radius: 20, x: 0, y: 12)
+    }
+}

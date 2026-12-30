@@ -23,6 +23,7 @@ struct NowPlayingView: View {
     @State private var showsNewPlaylistAlert = false
     @State private var newPlaylistName = ""
     @State private var pendingPlaylistSong: Song?
+    @AppStorage(AppSettingKeys.classicLayout) private var classicLayout = false
 
     private var customPlaylists: [Playlist] {
         library.playlists.filter(\.isCustom)
@@ -78,17 +79,25 @@ struct NowPlayingView: View {
 
     private func playerContent(song: Song) -> some View {
         ZStack {
-            FullBleedArtworkBackground(
-                item: song.mediaItem,
-                localArtworkData: song.localArtworkData,
-                localID: song.id,
-                localArtworkURL: song.localArtworkFileURL,
-                animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
-                animationRevision: library.albumAnimationRevision
-            )
-            .id(song.id)
+            if !classicLayout {
+                FullBleedArtworkBackground(
+                    item: song.mediaItem,
+                    localArtworkData: song.localArtworkData,
+                    localID: song.id,
+                    localArtworkURL: song.localArtworkFileURL,
+                    animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
+                    animationRevision: library.albumAnimationRevision
+                )
+                .id(song.id)
+            }
 
             GeometryReader { proxy in
+                let classicArtSize = min(
+                    proxy.size.width - 64,
+                    286,
+                    proxy.size.height * 0.34
+                )
+
                 VStack(spacing: 0) {
                     // Everything above the audio track is the swipe-down-to-close area:
                     // top artwork, grabber, title/artist row and the strip below it.
@@ -97,6 +106,21 @@ struct NowPlayingView: View {
                             .padding(.top, 16)
 
                         Spacer(minLength: 8)
+
+                        if classicLayout {
+                            SquareAlbumArtworkView(
+                                item: song.mediaItem,
+                                localArtworkData: song.localArtworkData,
+                                localID: song.id,
+                                localArtworkURL: song.localArtworkFileURL,
+                                animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
+                                animationRevision: library.albumAnimationRevision,
+                                size: classicArtSize,
+                                cornerRadius: 22
+                            )
+                            .id(song.id)
+                            .padding(.bottom, 20)
+                        }
 
                         titleRow(song: song)
                             .padding(.leading, 28)

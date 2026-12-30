@@ -18,6 +18,7 @@ struct AlbumDetailView: View {
     @State private var showsAnimatedArtworkPicker = false
     @State private var selectedAnimatedArtworkItem: PhotosPickerItem?
     @State private var showsAnimatedArtworkTooLargeAlert = false
+    @AppStorage(AppSettingKeys.classicLayout) private var classicLayout = false
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -37,91 +38,81 @@ struct AlbumDetailView: View {
             Theme.background.ignoresSafeArea()
 
             if let album {
-                ZStack(alignment: .top) {
-                    Theme.background.ignoresSafeArea()
+                if classicLayout {
+                    classicAlbumContent(album)
+                } else {
+                    ZStack(alignment: .top) {
+                        Theme.background.ignoresSafeArea()
 
-                    // Pinned artwork is strictly clipped to the hero region so it can
-                    // never peek out below short albums when the content scrolls up.
-                    AlbumDetailArtworkBackground(
-                        album: album,
-                        topInset: topInset,
-                        pullDistance: pullDistance,
-                        scrollOffset: scrollOffset,
-                        animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
-                        animationRevision: library.albumAnimationRevision
-                    )
-                    .frame(height: 448 + topInset)
-                    .frame(maxWidth: .infinity, alignment: .top)
+                        // Pinned artwork is strictly clipped to the hero region so it can
+                        // never peek out below short albums when the content scrolls up.
+                        AlbumDetailArtworkBackground(
+                            album: album,
+                            topInset: topInset,
+                            pullDistance: pullDistance,
+                            scrollOffset: scrollOffset,
+                            animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
+                            animationRevision: library.albumAnimationRevision
+                        )
+                        .frame(height: 448 + topInset)
+                        .frame(maxWidth: .infinity, alignment: .top)
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            albumHero(album)
-                                .frame(height: 448 + topInset)
-
+                        ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
-                                PlayShuffleRow(
-                                    onPlay: { player.playAll(album.songs) },
-                                    onShuffle: { player.playAll(album.songs, shuffled: true) }
-                                )
-                                .padding(.top, 18)
+                                albumHero(album)
+                                    .frame(height: 448 + topInset)
 
-                                SongList(
-                                    songs: album.songs,
-                                    showsAppleMusicBadge: false,
-                                    showsTrackNumber: true,
-                                    playlistID: nil
-                                ) { song in
-                                    player.play(song, from: album.songs)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    PlayShuffleRow(
+                                        onPlay: { player.playAll(album.songs) },
+                                        onShuffle: { player.playAll(album.songs, shuffled: true) }
+                                    )
+                                    .padding(.top, 18)
+
+                                    SongList(
+                                        songs: album.songs,
+                                        showsAppleMusicBadge: false,
+                                        showsTrackNumber: true,
+                                        playlistID: nil
+                                    ) { song in
+                                        player.play(song, from: album.songs)
+                                    }
+                                    .padding(.top, 14)
+
+                                    footer(album)
                                 }
-                                .padding(.top, 14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(alignment: .top) {
+                                    Theme.background
+                                        .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                        .floatingBarInset()
+                        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                            geometry.contentOffset.y + geometry.contentInsets.top
+                        } action: { _, offset in
+                            let collapsed = offset > 250
+                            if collapsed != showsCompactTitle {
+                                showsCompactTitle = collapsed
+                            }
+                            let distance = max(0, -offset)
+                            if abs(distance - pullDistance) > 0.5 {
+                                pullDistance = distance
+                            }
+                            let scrolled = max(0, offset)
+                            if abs(scrolled - scrollOffset) > 0.5 {
+                                scrollOffset = scrolled
+                            }
+                        }
 
-                                footer(album)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(alignment: .top) {
-                                Theme.background
-                                    .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
-                            }
-                        }
+                        albumTopBar(album)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, topInset)
                     }
-                    .scrollIndicators(.hidden)
-                    .floatingBarInset()
-                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.contentOffset.y + geometry.contentInsets.top
-                    } action: { _, offset in
-                        let collapsed = offset > 250
-                        if collapsed != showsCompactTitle {
-                            showsCompactTitle = collapsed
-                        }
-                        let distance = max(0, -offset)
-                        if abs(distance - pullDistance) > 0.5 {
-                            pullDistance = distance
-                        }
-                        let scrolled = max(0, offset)
-                        if abs(scrolled - scrollOffset) > 0.5 {
-                            scrollOffset = scrolled
-                        }
-                    }
-
-                    ScreenTopBar(
-                        onBack: { router.pop() },
-                        title: album.title,
-                        showsCompactTitle: showsCompactTitle
-                    ) {
-                        CapsuleActionBar {
-                            Menu {
-                                albumMenu(album)
-                            } label: {
-                                BarIconLabel(systemName: "ellipsis")
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Album options")
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, topInset)
+                    .ignoresSafeArea(edges: .top)
                 }
-                .ignoresSafeArea(edges: .top)
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
@@ -182,6 +173,136 @@ struct AlbumDetailView: View {
             if let album {
                 Text("This permanently deletes all audio files for \(album.title) from your Stash folder.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func albumTopBar(_ album: Album) -> some View {
+        ScreenTopBar(
+            onBack: { router.pop() },
+            title: album.title,
+            showsCompactTitle: showsCompactTitle
+        ) {
+            CapsuleActionBar {
+                Menu {
+                    albumMenu(album)
+                } label: {
+                    BarIconLabel(systemName: "ellipsis")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Album options")
+            }
+        }
+    }
+
+    private func classicAlbumContent(_ album: Album) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                classicAlbumHeader(album)
+
+                PlayShuffleRow(
+                    onPlay: { player.playAll(album.songs) },
+                    onShuffle: { player.playAll(album.songs, shuffled: true) }
+                )
+                .padding(.top, 18)
+
+                SongList(
+                    songs: album.songs,
+                    showsAppleMusicBadge: false,
+                    showsTrackNumber: true,
+                    playlistID: nil
+                ) { song in
+                    player.play(song, from: album.songs)
+                }
+                .padding(.top, 14)
+
+                footer(album)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .floatingBarInset()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            albumTopBar(album)
+                .frame(maxWidth: .infinity)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            let collapsed = offset > 250
+            if collapsed != showsCompactTitle {
+                showsCompactTitle = collapsed
+            }
+        }
+    }
+
+    private func classicAlbumHeader(_ album: Album) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SquareAlbumArtworkView(
+                item: album.artworkItem,
+                localArtworkData: album.artworkData,
+                localID: album.id,
+                localArtworkURL: album.artworkFileURL,
+                animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
+                animationRevision: library.albumAnimationRevision,
+                size: 236,
+                cornerRadius: 18
+            )
+            .overlay(alignment: .topTrailing) {
+                if album.source == .appleMusic {
+                    AppleMusicBadge()
+                        .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
+                        .padding(8)
+                } else {
+                    StashFolderBadge(showsAppIcon: false, height: 26)
+                        .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                        .padding(8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(album.title)
+                    .font(Theme.font(26, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+
+                Button {
+                    if let artistID = album.artistID {
+                        router.push(.artist(artistID))
+                    }
+                } label: {
+                    Text(album.artistName)
+                        .font(Theme.font(20, weight: .regular))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                }
+                .buttonStyle(TapOnlyButtonStyle())
+                .disabled(album.artistID == nil)
+
+                HStack(spacing: 6) {
+                    Text(album.genre.formattedGenreList)
+                    if let year = album.year {
+                        Text("•")
+                        Text(String(year))
+                    }
+                    if album.isExplicit {
+                        Text("•")
+                        ExplicitBadge()
+                    }
+                }
+                .font(Theme.font(14, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+
+                Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
+                    .font(Theme.font(14, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.top, 2)
+            }
+            .padding(.horizontal, Theme.horizontalPadding)
+            .padding(.top, 22)
+            .collapsingLargeTitle(showsCompactTitle)
         }
     }
 

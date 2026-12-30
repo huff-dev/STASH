@@ -18,6 +18,7 @@ struct PlaylistDetailView: View {
     @State private var showsCoverPicker = false
     @State private var selectedCoverItem: PhotosPickerItem?
     @State private var showsDeletePlaylistConfirmation = false
+    @AppStorage(AppSettingKeys.classicLayout) private var classicLayout = false
 
     private var playlist: Playlist? { library.playlist(id: playlistID) }
 
@@ -37,93 +38,83 @@ struct PlaylistDetailView: View {
             Theme.background.ignoresSafeArea()
 
             if let playlist {
-                ZStack(alignment: .top) {
-                    Theme.background.ignoresSafeArea()
+                if classicLayout {
+                    classicPlaylistContent(playlist)
+                } else {
+                    ZStack(alignment: .top) {
+                        Theme.background.ignoresSafeArea()
 
-                    PlaylistDetailArtworkBackground(
-                        playlist: playlist,
-                        topInset: topInset,
-                        pullDistance: pullDistance,
-                        scrollOffset: scrollOffset
-                    )
-                    .frame(height: 448 + topInset)
-                    .frame(maxWidth: .infinity, alignment: .top)
+                        PlaylistDetailArtworkBackground(
+                            playlist: playlist,
+                            topInset: topInset,
+                            pullDistance: pullDistance,
+                            scrollOffset: scrollOffset
+                        )
+                        .frame(height: 448 + topInset)
+                        .frame(maxWidth: .infinity, alignment: .top)
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            playlistHero(playlist)
-                                .frame(height: 448 + topInset)
-
+                        ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
-                                PlayShuffleRow(
-                                    onPlay: { player.playAll(playlist.songs) },
-                                    onShuffle: { player.playAll(playlist.songs, shuffled: true) }
-                                )
-                                .padding(.top, 18)
+                                playlistHero(playlist)
+                                    .frame(height: 448 + topInset)
 
-                                if playlist.songs.isEmpty {
-                                    EmptyStateView(
-                                        systemName: "music.note",
-                                        title: "Empty Playlist",
-                                        message: "This playlist has no playable songs in your library."
+                                VStack(alignment: .leading, spacing: 0) {
+                                    PlayShuffleRow(
+                                        onPlay: { player.playAll(playlist.songs) },
+                                        onShuffle: { player.playAll(playlist.songs, shuffled: true) }
                                     )
-                                } else {
-                                    SongList(
-                                        songs: playlist.songs,
-                                        playlistID: playlist.isCustom ? playlist.id : nil
-                                    ) { song in
-                                        player.play(song, from: playlist.songs)
-                                    }
-                                    .padding(.top, 14)
+                                    .padding(.top, 18)
 
-                                    footer(playlist)
+                                    if playlist.songs.isEmpty {
+                                        EmptyStateView(
+                                            systemName: "music.note",
+                                            title: "Empty Playlist",
+                                            message: "This playlist has no playable songs in your library."
+                                        )
+                                    } else {
+                                        SongList(
+                                            songs: playlist.songs,
+                                            playlistID: playlist.isCustom ? playlist.id : nil
+                                        ) { song in
+                                            player.play(song, from: playlist.songs)
+                                        }
+                                        .padding(.top, 14)
+
+                                        footer(playlist)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(alignment: .top) {
+                                    Theme.background
+                                        .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(alignment: .top) {
-                                Theme.background
-                                    .frame(maxWidth: .infinity, minHeight: 2400, maxHeight: 2400, alignment: .top)
+                        }
+                        .scrollIndicators(.hidden)
+                        .floatingBarInset()
+                        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                            geometry.contentOffset.y + geometry.contentInsets.top
+                        } action: { _, offset in
+                            let collapsed = offset > 250
+                            if collapsed != showsCompactTitle {
+                                showsCompactTitle = collapsed
+                            }
+                            let distance = max(0, -offset)
+                            if abs(distance - pullDistance) > 0.5 {
+                                pullDistance = distance
+                            }
+                            let scrolled = max(0, offset)
+                            if abs(scrolled - scrollOffset) > 0.5 {
+                                scrollOffset = scrolled
                             }
                         }
-                    }
-                    .scrollIndicators(.hidden)
-                    .floatingBarInset()
-                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.contentOffset.y + geometry.contentInsets.top
-                    } action: { _, offset in
-                        let collapsed = offset > 250
-                        if collapsed != showsCompactTitle {
-                            showsCompactTitle = collapsed
-                        }
-                        let distance = max(0, -offset)
-                        if abs(distance - pullDistance) > 0.5 {
-                            pullDistance = distance
-                        }
-                        let scrolled = max(0, offset)
-                        if abs(scrolled - scrollOffset) > 0.5 {
-                            scrollOffset = scrolled
-                        }
-                    }
 
-                    ScreenTopBar(
-                        onBack: { router.pop() },
-                        title: playlist.title,
-                        showsCompactTitle: showsCompactTitle
-                    ) {
-                        CapsuleActionBar {
-                            Menu {
-                                playlistMenu(playlist)
-                            } label: {
-                                BarIconLabel(systemName: "ellipsis")
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Playlist options")
-                        }
+                        playlistTopBar(playlist)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, topInset)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, topInset)
+                    .ignoresSafeArea(edges: .top)
                 }
-                .ignoresSafeArea(edges: .top)
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
@@ -160,6 +151,119 @@ struct PlaylistDetailView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This permanently deletes the Stash playlist and its cover. Songs stay in your library.")
+        }
+    }
+
+    @ViewBuilder
+    private func playlistTopBar(_ playlist: Playlist) -> some View {
+        ScreenTopBar(
+            onBack: { router.pop() },
+            title: playlist.title,
+            showsCompactTitle: showsCompactTitle
+        ) {
+            CapsuleActionBar {
+                Menu {
+                    playlistMenu(playlist)
+                } label: {
+                    BarIconLabel(systemName: "ellipsis")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Playlist options")
+            }
+        }
+    }
+
+    private func classicPlaylistContent(_ playlist: Playlist) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                classicPlaylistHeader(playlist)
+
+                PlayShuffleRow(
+                    onPlay: { player.playAll(playlist.songs) },
+                    onShuffle: { player.playAll(playlist.songs, shuffled: true) }
+                )
+                .padding(.top, 18)
+
+                if playlist.songs.isEmpty {
+                    EmptyStateView(
+                        systemName: "music.note",
+                        title: "Empty Playlist",
+                        message: "This playlist has no playable songs in your library."
+                    )
+                } else {
+                    SongList(
+                        songs: playlist.songs,
+                        playlistID: playlist.isCustom ? playlist.id : nil
+                    ) { song in
+                        player.play(song, from: playlist.songs)
+                    }
+                    .padding(.top, 14)
+
+                    footer(playlist)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .floatingBarInset()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            playlistTopBar(playlist)
+                .frame(maxWidth: .infinity)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            let collapsed = offset > 250
+            if collapsed != showsCompactTitle {
+                showsCompactTitle = collapsed
+            }
+        }
+    }
+
+    private func classicPlaylistHeader(_ playlist: Playlist) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SquareAlbumArtworkView(
+                item: playlist.artworkItem,
+                localID: playlist.id,
+                localArtworkURL: playlist.artworkFileURL,
+                size: 236,
+                cornerRadius: 18
+            )
+            .overlay(alignment: .topTrailing) {
+                if playlist.isCustom {
+                    StashFolderBadge(showsAppIcon: false, height: 26)
+                        .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                        .padding(8)
+                } else {
+                    AppleMusicBadge()
+                        .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
+                        .padding(8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(playlist.title)
+                    .font(Theme.font(26, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(playlist.isCustom ? "Stash playlist" : "Apple Music playlist")
+                    .font(Theme.font(15, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+
+                HStack(spacing: 6) {
+                    Text("\(playlist.songs.count) \(playlist.songs.count == 1 ? "song" : "songs")")
+                    Text("•")
+                    Text(playlist.totalDuration.compactDuration)
+                }
+                .font(Theme.font(14, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+            }
+            .padding(.horizontal, Theme.horizontalPadding)
+            .padding(.top, 22)
+            .collapsingLargeTitle(showsCompactTitle)
         }
     }
 
