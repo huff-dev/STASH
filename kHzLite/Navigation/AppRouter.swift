@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+enum AppSettingKeys {
+    static let classicLayout = "stash.settings.classicLayout.v1"
+    static let showStatusBar = "stash.settings.showStatusBar.v1"
+}
+
 enum MainTab: String, CaseIterable, Identifiable {
     case home
     case library

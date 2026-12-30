@@ -10,12 +10,14 @@ struct RootView: View {
 
     @State private var isNowPlayingPresented = false
     @State private var didRunLaunchSetup = false
+    @AppStorage(AppSettingKeys.showStatusBar) private var showStatusBar = true
 
     var body: some View {
         @Bindable var router = router
 
         mainTabs
             .background(Theme.background.ignoresSafeArea())
+            .statusBarHidden(!showStatusBar)
         .task {
             // Full-screen modal presentation removes/re-adds the presenting view, so
             // this task can run again after Now Playing closes. Only reset navigation

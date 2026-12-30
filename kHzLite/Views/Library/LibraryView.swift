@@ -23,6 +23,9 @@ private struct LibraryHomeContent: View {
     @Environment(\.openURL) private var openURL
     @State private var showsCompactTitle = false
     @State private var showsSources = false
+    @State private var showsSettings = false
+    @AppStorage(AppSettingKeys.classicLayout) private var classicLayout = false
+    @AppStorage(AppSettingKeys.showStatusBar) private var showStatusBar = true
 
     private var appleMusicSourceEnabled: Binding<Bool> {
         Binding(
@@ -78,29 +81,44 @@ private struct LibraryHomeContent: View {
                 }
             }
 
-            if showsSources {
+            if showsSources || showsSettings {
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
                             showsSources = false
+                            showsSettings = false
                         }
                     }
 
-                SourcesDropdown(
-                    appleMusicEnabled: appleMusicSourceEnabled,
-                    folderEnabled: folderSourceEnabled
-                )
+                if showsSources {
+                    SourcesDropdown(
+                        appleMusicEnabled: appleMusicSourceEnabled,
+                        folderEnabled: folderSourceEnabled
+                    )
                     .padding(.leading, Theme.horizontalPadding)
                     .padding(.top, 66)
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
                     .zIndex(1)
+                }
+
+                if showsSettings {
+                    SettingsDropdown(
+                        classicLayout: $classicLayout,
+                        showStatusBar: $showStatusBar
+                    )
+                    .padding(.leading, Theme.horizontalPadding)
+                    .padding(.top, 66)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
+                    .zIndex(1)
+                }
             }
         }
         .onChange(of: router.selectedTab) { _, _ in
             withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
                 showsSources = false
+                showsSettings = false
             }
         }
         .hideSystemNavigationBar()
@@ -115,7 +133,17 @@ private struct LibraryHomeContent: View {
             leadingRotation: .degrees(showsSources ? 45 : 0),
             onLeading: {
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                    showsSettings = false
                     showsSources.toggle()
+                }
+            },
+            secondaryLeadingSystemName: "gearshape",
+            secondaryLeadingAccessibilityLabel: showsSettings ? "Close Settings" : "Settings",
+            secondaryLeadingRotation: .degrees(showsSettings ? 90 : 0),
+            onSecondaryLeading: {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                    showsSources = false
+                    showsSettings.toggle()
                 }
             },
             title: "Library",
@@ -336,6 +364,75 @@ private struct SourcesDropdown: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
+    }
+}
+
+private struct SettingsDropdown: View {
+    @Binding var classicLayout: Bool
+    @Binding var showStatusBar: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            settingRow(
+                title: "Classic Layout",
+                subtitle: "Use the classic library interface",
+                systemName: "list.bullet.rectangle",
+                isOn: $classicLayout
+            )
+
+            Divider()
+                .overlay(Theme.separator)
+                .padding(.horizontal, 14)
+
+            settingRow(
+                title: "Show Status Bar",
+                subtitle: "Display the iOS status bar",
+                systemName: "rectangle.topthird.inset.filled",
+                isOn: $showStatusBar
+            )
+        }
+        .frame(width: 276)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func settingRow(
+        title: String,
+        subtitle: String,
+        systemName: String,
+        isOn: Binding<Bool>
+    ) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+                Image(systemName: systemName)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .frame(width: 44, height: 44)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Theme.font(16, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(Theme.font(12, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .tint(Color(hex: "58D477"))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
     }
 }
 
