@@ -162,7 +162,7 @@ final class WebDAVConnection {
                 return
             }
             if isComplete {
-                if self.state == .headers && self.buffer.isEmpty {
+                if self.state != .finished {
                     self.close()
                 }
                 return

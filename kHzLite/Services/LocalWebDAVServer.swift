@@ -194,6 +194,7 @@ final class LocalWebDAVServer {
                         self.isRunning = true
                         self.statusMessage = "Waiting for connections"
                         self.errorMessage = nil
+                        UIApplication.shared.isIdleTimerDisabled = true
                     }
                 case .waiting(let error):
                     DispatchQueue.main.async {
@@ -205,6 +206,9 @@ final class LocalWebDAVServer {
                         self.isRunning = false
                         self.statusMessage = "Failed"
                         self.errorMessage = error.localizedDescription
+                        self.isEnabled = false
+                        UserDefaults.standard.set(false, forKey: Self.enabledKey)
+                        UIApplication.shared.isIdleTimerDisabled = false
                     }
                     self.queue.async { [weak self] in
                         self?.closeAllConnections()
@@ -230,6 +234,9 @@ final class LocalWebDAVServer {
             isRunning = false
             statusMessage = "Failed"
             errorMessage = error.localizedDescription
+            isEnabled = false
+            UserDefaults.standard.set(false, forKey: Self.enabledKey)
+            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 
@@ -241,6 +248,7 @@ final class LocalWebDAVServer {
         }
         isRunning = false
         statusMessage = keepingEnabled ? "Paused" : "Off"
+        UIApplication.shared.isIdleTimerDisabled = false
         if !keepingEnabled {
             isEnabled = false
         }
