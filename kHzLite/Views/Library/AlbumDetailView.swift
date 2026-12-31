@@ -18,7 +18,6 @@ struct AlbumDetailView: View {
     @State private var showsAnimatedArtworkPicker = false
     @State private var selectedAnimatedArtworkItem: PhotosPickerItem?
     @State private var showsAnimatedArtworkTooLargeAlert = false
-    @AppStorage(AppSettingKeys.classicLayout) private var classicLayout = false
 
     private var album: Album? { library.album(id: albumID) }
 
@@ -38,9 +37,6 @@ struct AlbumDetailView: View {
             Theme.background.ignoresSafeArea()
 
             if let album {
-                if classicLayout {
-                    classicAlbumContent(album)
-                } else {
                     ZStack(alignment: .top) {
                         Theme.background.ignoresSafeArea()
 
@@ -112,7 +108,6 @@ struct AlbumDetailView: View {
                             .padding(.top, topInset)
                     }
                     .ignoresSafeArea(edges: .top)
-                }
             } else {
                 MissingContentView(onBack: { router.pop() })
             }
@@ -192,118 +187,6 @@ struct AlbumDetailView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Album options")
             }
-        }
-    }
-
-    private func classicAlbumContent(_ album: Album) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                classicAlbumHeader(album)
-
-                PlayShuffleRow(
-                    onPlay: { player.playAll(album.songs) },
-                    onShuffle: { player.playAll(album.songs, shuffled: true) }
-                )
-                .padding(.top, 18)
-
-                SongList(
-                    songs: album.songs,
-                    showsAppleMusicBadge: false,
-                    showsTrackNumber: true,
-                    playlistID: nil
-                ) { song in
-                    player.play(song, from: album.songs)
-                }
-                .padding(.top, 14)
-
-                footer(album)
-            }
-        }
-        .scrollIndicators(.hidden)
-        .floatingBarInset()
-        .safeAreaInset(edge: .top, spacing: 0) {
-            albumTopBar(album)
-                .frame(maxWidth: .infinity)
-        }
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top
-        } action: { _, offset in
-            let collapsed = offset > 250
-            if collapsed != showsCompactTitle {
-                showsCompactTitle = collapsed
-            }
-        }
-    }
-
-    private func classicAlbumHeader(_ album: Album) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SquareAlbumArtworkView(
-                item: album.artworkItem,
-                localArtworkData: album.artworkData,
-                localID: album.id,
-                localArtworkURL: album.artworkFileURL,
-                animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
-                animationRevision: library.albumAnimationRevision,
-                size: 300,
-                cornerRadius: 20
-            )
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(album.title)
-                    .font(Theme.font(26, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .accessibilityAddTraits(.isHeader)
-
-                Button {
-                    if let artistID = album.artistID {
-                        router.push(.artist(artistID))
-                    }
-                } label: {
-                    Text(album.artistName)
-                        .font(Theme.font(20, weight: .regular))
-                        .foregroundStyle(Theme.accent)
-                        .lineLimit(1)
-                }
-                .buttonStyle(TapOnlyButtonStyle())
-                .disabled(album.artistID == nil)
-
-                HStack(spacing: 6) {
-                    Text(album.genre.formattedGenreList)
-                    if let year = album.year {
-                        Text("•")
-                        Text(String(year))
-                    }
-                    if album.isExplicit {
-                        Text("•")
-                        ExplicitBadge()
-                    }
-                }
-                .font(Theme.font(14, weight: .medium))
-                .foregroundStyle(Theme.secondaryText)
-
-                HStack(alignment: .center, spacing: 8) {
-                    Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
-                        .font(Theme.font(14, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
-
-                    Spacer(minLength: 8)
-
-                    if album.source == .appleMusic {
-                        AppleMusicBadge()
-                            .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
-                    } else {
-                        StashFolderBadge(showsAppIcon: false, height: 26)
-                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
-                    }
-                }
-                .padding(.top, 4)
-            }
-            .padding(.horizontal, Theme.horizontalPadding)
-            .padding(.top, 22)
-            .collapsingLargeTitle(showsCompactTitle)
         }
     }
 

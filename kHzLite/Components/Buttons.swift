@@ -96,10 +96,6 @@ struct ScreenTopBar<Trailing: View>: View {
     var leadingAccessibilityLabel: String?
     var leadingRotation: Angle = .zero
     var onLeading: (() -> Void)?
-    var secondaryLeadingSystemName: String? = nil
-    var secondaryLeadingAccessibilityLabel: String? = nil
-    var secondaryLeadingRotation: Angle = .zero
-    var onSecondaryLeading: (() -> Void)? = nil
     var title: String?
     var showsCompactTitle: Bool
     private let trailing: Trailing
@@ -110,10 +106,6 @@ struct ScreenTopBar<Trailing: View>: View {
         leadingAccessibilityLabel: String? = nil,
         leadingRotation: Angle = .zero,
         onLeading: (() -> Void)? = nil,
-        secondaryLeadingSystemName: String? = nil,
-        secondaryLeadingAccessibilityLabel: String? = nil,
-        secondaryLeadingRotation: Angle = .zero,
-        onSecondaryLeading: (() -> Void)? = nil,
         title: String? = nil,
         showsCompactTitle: Bool = false,
         @ViewBuilder trailing: () -> Trailing
@@ -123,10 +115,6 @@ struct ScreenTopBar<Trailing: View>: View {
         self.leadingAccessibilityLabel = leadingAccessibilityLabel
         self.leadingRotation = leadingRotation
         self.onLeading = onLeading
-        self.secondaryLeadingSystemName = secondaryLeadingSystemName
-        self.secondaryLeadingAccessibilityLabel = secondaryLeadingAccessibilityLabel
-        self.secondaryLeadingRotation = secondaryLeadingRotation
-        self.onSecondaryLeading = onSecondaryLeading
         self.title = title
         self.showsCompactTitle = showsCompactTitle
         self.trailing = trailing()
@@ -144,14 +132,6 @@ struct ScreenTopBar<Trailing: View>: View {
                             accessibilityLabel: leadingAccessibilityLabel ?? leadingSystemName,
                             rotation: leadingRotation,
                             action: onLeading
-                        )
-                    }
-                    if let secondaryLeadingSystemName, let onSecondaryLeading {
-                        CircleIconButton(
-                            systemName: secondaryLeadingSystemName,
-                            accessibilityLabel: secondaryLeadingAccessibilityLabel ?? secondaryLeadingSystemName,
-                            rotation: secondaryLeadingRotation,
-                            action: onSecondaryLeading
                         )
                     }
                     Spacer(minLength: 8)

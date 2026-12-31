@@ -53,11 +53,6 @@ final class NowPlayingHostingController: UIHostingController<AnyView> {
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
-    override var prefersStatusBarHidden: Bool {
-        let defaults = UserDefaults.standard
-        guard defaults.object(forKey: AppSettingKeys.showStatusBar) != nil else { return false }
-        return !defaults.bool(forKey: AppSettingKeys.showStatusBar)
-    }
 
     @MainActor required dynamic init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
