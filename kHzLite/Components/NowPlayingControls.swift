@@ -15,7 +15,6 @@ struct FullBleedArtworkBackground: View {
     var localArtworkURL: URL? = nil
     var animatedArtworkURL: URL? = nil
     var animationRevision: Int = 0
-    var isPlaying: Bool = false
 
     @State private var image: UIImage?
     @EnvironmentObject private var dragState: NowPlayingDragState
@@ -29,8 +28,7 @@ struct FullBleedArtworkBackground: View {
         localID: UInt64 = 0,
         localArtworkURL: URL? = nil,
         animatedArtworkURL: URL? = nil,
-        animationRevision: Int = 0,
-        isPlaying: Bool = false
+        animationRevision: Int = 0
     ) {
         self.item = item
         self.localArtworkData = localArtworkData
@@ -38,7 +36,6 @@ struct FullBleedArtworkBackground: View {
         self.localArtworkURL = localArtworkURL
         self.animatedArtworkURL = animatedArtworkURL
         self.animationRevision = animationRevision
-        self.isPlaying = isPlaying
         if localArtworkURL != nil {
             _image = State(initialValue: ArtworkLoader.shared.cachedImage(
                 localFileURL: localArtworkURL,
@@ -75,16 +72,14 @@ struct FullBleedArtworkBackground: View {
                         revision: animationRevision,
                         width: width,
                         artworkHeight: artworkHeight,
-                        pullProgress: dragState.pullProgress,
-                        isPlaying: isPlaying
+                        pullProgress: dragState.pullProgress
                     )
                 } else if let image {
                     ParallaxArtworkImage(
                         image: image,
                         width: width,
                         artworkHeight: artworkHeight,
-                        pullProgress: dragState.pullProgress,
-                        isPlaying: isPlaying
+                        pullProgress: dragState.pullProgress
                     )
                 } else {
                     LinearGradient(
@@ -191,7 +186,6 @@ private struct ParallaxArtworkVideo: View {
     let width: CGFloat
     let artworkHeight: CGFloat
     let pullProgress: CGFloat
-    let isPlaying: Bool
 
     @EnvironmentObject private var motion: MotionParallaxController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -201,12 +195,10 @@ private struct ParallaxArtworkVideo: View {
         let minimumZoom: CGFloat = 0.90
         let overscan: CGFloat = 1.0 / minimumZoom
         let pullZoom = max(minimumZoom, 1 - min(max(pullProgress, 0), 1) * 0.10)
-        let playingScale: CGFloat = isPlaying ? 1.04 : 1.0
 
         AnimatedArtworkView(url: url, revision: revision)
             .frame(width: width * overscan, height: artworkHeight * overscan)
-            .scaleEffect(pullZoom * playingScale, anchor: .center)
-            .animation(.easeInOut(duration: 0.65), value: isPlaying)
+            .scaleEffect(pullZoom, anchor: .center)
             .offset(x: parallax.x * 10, y: parallax.y * 8)
             .frame(width: width, height: artworkHeight)
             .clipped()
@@ -218,7 +210,6 @@ private struct ParallaxArtworkImage: View {
     let width: CGFloat
     let artworkHeight: CGFloat
     let pullProgress: CGFloat
-    let isPlaying: Bool
 
     @EnvironmentObject private var motion: MotionParallaxController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -228,14 +219,12 @@ private struct ParallaxArtworkImage: View {
         let minimumZoom: CGFloat = 0.90
         let overscan: CGFloat = 1.0 / minimumZoom
         let pullZoom = max(minimumZoom, 1 - min(max(pullProgress, 0), 1) * 0.10)
-        let playingScale: CGFloat = isPlaying ? 1.04 : 1.0
 
         Image(uiImage: image)
             .resizable()
             .scaledToFill()
             .frame(width: width * overscan, height: artworkHeight * overscan)
-            .scaleEffect(pullZoom * playingScale, anchor: .center)
-            .animation(.easeInOut(duration: 0.65), value: isPlaying)
+            .scaleEffect(pullZoom, anchor: .center)
             .offset(x: parallax.x * 10, y: parallax.y * 8)
             .frame(width: width, height: artworkHeight)
             .clipped()
