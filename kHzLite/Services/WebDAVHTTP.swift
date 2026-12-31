@@ -127,7 +127,7 @@ final class WebDAVConnection {
     private var sentContinue = false
     private var uploadTransferID: UUID?
     private var lastProgressReportDate = Date.distantPast
-    private var lastProgressReportBytes: Int64 = 0
+    private var lastProgressReportBytes: Int = 0
 
     init(connection: NWConnection, server: LocalWebDAVServer, queue: DispatchQueue) {
         self.connection = connection
