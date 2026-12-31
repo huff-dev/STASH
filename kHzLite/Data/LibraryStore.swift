@@ -998,6 +998,26 @@ final class LibraryStore {
         syntheticMediaID("folder|\(path)")
     }
 
+    static func cachedFolderArtworkFileURL(forRelativePath path: String) -> URL? {
+        guard let url = folderArtworkFileURL(for: folderSongID(forPath: path)),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return url
+    }
+
+    /// Extracts embedded artwork for browser transfer listings without waiting
+    /// for the folder library index to refresh.
+    static func folderArtworkData(for url: URL, maxDimension: CGFloat = 360) -> Data? {
+        let asset = AVURLAsset(url: url)
+        let artworkInfo = AVMetadataItem.metadataItems(
+            from: asset.commonMetadata,
+            filteredByIdentifier: .commonIdentifierArtwork
+        ).first
+        let flacArtwork = url.pathExtension.lowercased() == "flac"
+            ? readFLACTags(from: url)?.artwork
+            : nil
+        return compressedArtworkData(artworkInfo?.dataValue ?? flacArtwork, maxDimension: maxDimension)
+    }
+
     private static func loadFolderIndex() -> FolderIndex {
         guard let url = folderIndexURL(),
               let data = try? Data(contentsOf: url),

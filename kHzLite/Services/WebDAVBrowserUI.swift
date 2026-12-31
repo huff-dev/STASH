@@ -4,6 +4,7 @@ enum WebDAVBrowserUI {
     static func directoryPage(directoryURL: URL, root: URL) -> String {
         let fm = FileManager.default
         let baseHref = WebDAVPath.href(for: directoryURL, root: root, isDirectory: true)
+        let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "adts", "wav", "wave", "aif", "aiff", "aifc", "flac", "caf"]
         let children = (try? fm.contentsOfDirectory(
             at: directoryURL,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -35,8 +36,27 @@ enum WebDAVBrowserUI {
             let modDate = (attributes[.modificationDate] as? Date) ?? Date()
             let name = child.lastPathComponent
             let href = WebDAVPath.href(for: child, root: root, isDirectory: isDir.boolValue)
-            let kind = isDir.boolValue ? "folder" : "file"
+            let isAudio = !isDir.boolValue && audioExtensions.contains(child.pathExtension.lowercased())
+            let kind = isDir.boolValue ? "folder" : (isAudio ? "audio" : "file")
             let sizeText = isDir.boolValue ? "—" : ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+
+            let leadingVisual: String
+            if isDir.boolValue {
+                leadingVisual = """
+                <span class="folder-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M3.5 7.2A2.2 2.2 0 0 1 5.7 5h4c.6 0 1.2.3 1.6.7l1.1 1.1h6A2.2 2.2 0 0 1 20.5 9v7.8a2.2 2.2 0 0 1-2.2 2.2h-12a2.2 2.2 0 0 1-2.2-2.2V7.2Z"/></svg>
+                </span>
+                """
+            } else if isAudio {
+                let artworkSrc = "/__stash-artwork\(href)"
+                leadingVisual = """
+                <span class="cover-frame">
+                    <img class="cover" src="\(escapeAttribute(artworkSrc))" loading="lazy" decoding="async" width="40" height="40" alt="" onerror="this.parentElement.remove()">
+                </span>
+                """
+            } else {
+                leadingVisual = ""
+            }
 
             let downloadButton = isDir.boolValue ? "" : """
                 <a class="action-btn" href="\(escapeAttribute(href))" download title="Download" aria-label="Download \(escapeAttribute(name))">
@@ -48,6 +68,7 @@ enum WebDAVBrowserUI {
             <tr data-name="\(escapeAttribute(name))" data-href="\(escapeAttribute(href))" data-kind="\(kind)">
                 <td class="name-cell">
                     <a class="item-link" href="\(escapeAttribute(href))"\(isDir.boolValue ? "" : " download")>
+                        \(leadingVisual)
                         <span class="item-name">\(escapeHTML(name))</span>
                     </a>
                 </td>
@@ -165,8 +186,12 @@ enum WebDAVBrowserUI {
         tbody tr:hover { background: rgba(255,255,255,.035); }
         td { padding: 11px 16px; vertical-align: middle; }
         .name-cell { min-width: 240px; }
-        .item-link { display: inline-flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; min-width: 0; max-width: 100%; }
+        .item-link { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; min-width: 0; max-width: 100%; }
         .item-link:hover .item-name { text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 3px; }
+        .folder-icon { width: 17px; height: 17px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+        .folder-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .cover-frame { width: 40px; height: 40px; border-radius: 8px; overflow: hidden; flex: none; background: var(--surface-2); border: 1px solid var(--border); }
+        .cover { width: 100%; height: 100%; object-fit: cover; display: block; }
         .item-name { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .size-cell, .date-cell { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
         .actions-cell { text-align: right; white-space: nowrap; }

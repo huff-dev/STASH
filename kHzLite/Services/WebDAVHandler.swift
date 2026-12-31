@@ -57,6 +57,9 @@ enum WebDAVHandler {
                 body: .empty(0)
             )
         case "GET", "HEAD":
+            if let artworkResponse = artworkResponse(request, root: root) {
+                return artworkResponse
+            }
             return get(request, root: root)
         case "PUT":
             return put(request, bodyFileURL: bodyFileURL, server: server)
@@ -83,6 +86,35 @@ enum WebDAVHandler {
         default:
             return .text(405, "Method Not Allowed")
         }
+    }
+
+    private static func artworkResponse(_ request: HTTPRequest, root: URL) -> WebDAVResponse? {
+        let prefix = "/__stash-artwork/"
+        let relative = request.resolved.relativePath
+        guard relative.hasPrefix(prefix) else { return nil }
+        let artworkRelativePath = String(relative.dropFirst(prefix.count))
+        guard let target = WebDAVPath.resolve("/" + artworkRelativePath, root: root),
+              isDirectory(target.url) == false,
+              FileManager.default.fileExists(atPath: target.url.path) else {
+            return .text(404, "Not Found")
+        }
+        let data: Data?
+        if let cachedURL = LibraryStore.cachedFolderArtworkFileURL(forRelativePath: artworkRelativePath) {
+            data = try? Data(contentsOf: cachedURL)
+        } else {
+            data = LibraryStore.folderArtworkData(for: target.url, maxDimension: 360)
+        }
+        guard let data else {
+            return .text(404, "Not Found")
+        }
+        let headers = [
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "private, max-age=3600"
+        ]
+        if request.method == "HEAD" {
+            return WebDAVResponse(status: 200, headers: headers, body: .empty(Int64(data.count)))
+        }
+        return WebDAVResponse(status: 200, headers: headers, body: .data(data))
     }
 
     private static func get(_ request: HTTPRequest, root: URL) -> WebDAVResponse {
