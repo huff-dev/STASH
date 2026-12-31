@@ -415,3 +415,33 @@ struct MissingContentView: View {
         }
     }
 }
+
+/// Footer block with an icon spanning two rows of text on its right.
+struct FooterInfoRow<Icon: View>: View {
+    let title: String
+    let message: String
+    private let icon: Icon
+
+    init(title: String, message: String, @ViewBuilder icon: () -> Icon) {
+        self.title = title
+        self.message = message
+        self.icon = icon()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            icon
+                .frame(width: 32, height: 36, alignment: .center)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(Theme.font(13, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                Text(message)
+                    .font(Theme.font(13, weight: .regular))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}

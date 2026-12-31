@@ -142,13 +142,15 @@ struct ArtistDetailView: View {
     }
 
     private func footer(_ artist: Artist) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("From your library", systemImage: "music.note")
-                .font(Theme.font(13, weight: .medium))
+        FooterInfoRow(
+            title: "From your library",
+            message: "Stats and top songs are calculated from the tracks in your own library."
+        ) {
+            Image(systemName: "music.note")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 30)
                 .foregroundStyle(Theme.secondaryText)
-            Text("Stats and top songs are calculated from the tracks in your own library.")
-                .font(Theme.font(13, weight: .regular))
-                .foregroundStyle(Theme.tertiaryText)
         }
         .padding(.horizontal, Theme.horizontalPadding)
         .padding(.top, 26)

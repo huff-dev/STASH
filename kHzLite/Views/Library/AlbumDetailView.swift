@@ -384,30 +384,30 @@ struct AlbumDetailView: View {
     }
 
     private func footer(_ album: Album) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Group {
             if album.source == .appleMusic {
-                Label("From your Apple Music library", systemImage: "music.note")
-                    .font(Theme.font(13, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
+                FooterInfoRow(
+                    title: "From your Apple Music library",
+                    message: "Stash plays Apple Music tracks through the media player, so streaming and downloads stay in sync with your library."
+                ) {
+                    Image(systemName: "music.note")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 30)
+                        .foregroundStyle(Theme.secondaryText)
+                }
             } else {
-                HStack(spacing: 6) {
+                FooterInfoRow(
+                    title: "From your Stash",
+                    message: "This album was imported from your Stash."
+                ) {
                     Image("StashOutlineIcon")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(Theme.secondaryText)
-                    Text("From your Stash")
-                        .font(Theme.font(13, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }
             }
-            Text(album.source == .appleMusic
-                ? "Stash plays Apple Music tracks through the media player, so streaming and downloads stay in sync with your library."
-                : "This album was imported from your Stash.")
-                .font(Theme.font(13, weight: .regular))
-                .foregroundStyle(Theme.tertiaryText)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, Theme.horizontalPadding)
         .padding(.top, 18)

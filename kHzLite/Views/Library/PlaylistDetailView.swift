@@ -317,31 +317,29 @@ struct PlaylistDetailView: View {
     }
 
     private func footer(_ playlist: Playlist) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Group {
             if playlist.isCustom {
-                HStack(spacing: 6) {
+                FooterInfoRow(
+                    title: "Stash playlist",
+                    message: "You can mix Apple Music songs and songs from your Stash folder in this playlist."
+                ) {
                     Image("StashOutlineIcon")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(Theme.secondaryText)
-                    Text("Stash playlist")
-                        .font(Theme.font(13, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }
-                Text("You can mix Apple Music songs and songs from your Stash folder in this playlist.")
-                    .font(Theme.font(13, weight: .regular))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             } else {
-                Label("From your Apple Music library", systemImage: "music.note")
-                    .font(Theme.font(13, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
-                Text("To change this playlist's songs, edit it in Apple Music and refresh Stash.")
-                    .font(Theme.font(13, weight: .regular))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                FooterInfoRow(
+                    title: "From your Apple Music library",
+                    message: "To change this playlist's songs, edit it in Apple Music and refresh Stash."
+                ) {
+                    Image(systemName: "music.note")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 30)
+                        .foregroundStyle(Theme.secondaryText)
+                }
             }
         }
         .padding(.horizontal, Theme.horizontalPadding)
