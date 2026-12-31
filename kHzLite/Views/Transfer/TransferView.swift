@@ -196,6 +196,7 @@ struct TransferView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .contentCard()
         .padding(.horizontal, Theme.horizontalPadding)
@@ -224,6 +225,7 @@ struct TransferView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .contentCard()
         .padding(.horizontal, Theme.horizontalPadding)
