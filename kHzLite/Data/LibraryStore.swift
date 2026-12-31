@@ -86,6 +86,7 @@ final class LibraryStore {
     private var libraryObserver: NSObjectProtocol?
     @ObservationIgnored private var reloadQueued = false
     @ObservationIgnored private var lastFolderRefresh = Date.distantPast
+    @ObservationIgnored private var transferRefreshWorkItem: DispatchWorkItem?
     // O(1) lookup indexes rebuilt whenever the library loads.
     @ObservationIgnored private var albumsByID: [MPMediaEntityPersistentID: Album] = [:]
     @ObservationIgnored private var artistsByID: [MPMediaEntityPersistentID: Artist] = [:]
@@ -307,6 +308,24 @@ final class LibraryStore {
                     self.prewarmVisibleArtwork()
                 }
             }
+        }
+    }
+
+    /// Debounced refresh triggered after external WebDAV file operations.
+    func requestFolderRefreshAfterTransfer() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.transferRefreshWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                if self.isLoading {
+                    self.requestFolderRefreshAfterTransfer()
+                } else {
+                    self.refreshFolderLibrary()
+                }
+            }
+            self.transferRefreshWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
         }
     }
 

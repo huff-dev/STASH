@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// App shell: native Liquid Glass TabView with the system bottom accessory mini
@@ -43,6 +44,9 @@ struct RootView: View {
         }
         .onChange(of: router.selectedTab) { _, _ in
             router.persistSelectedTab()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .stashTransferFolderChanged)) { _ in
+            library.requestFolderRefreshAfterTransfer()
         }
         .background {
             NowPlayingHost(isPresented: $isNowPlayingPresented) { dismissNowPlaying in
@@ -102,7 +106,7 @@ struct RootView: View {
             }
 
             Tab(MainTab.wireless.title, systemImage: MainTab.wireless.symbolName, value: MainTab.wireless) {
-                WirelessTabView()
+                TransferView()
             }
 
             Tab("Search", systemImage: "magnifyingglass", value: MainTab.search) {
@@ -118,14 +122,5 @@ struct RootView: View {
             openNowPlaying()
         }
         .background(MiniPlayerZoomSource())
-    }
-}
-
-/// Blank page for the wireless navigation bar entry.
-private struct WirelessTabView: View {
-    var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-        }
     }
 }
