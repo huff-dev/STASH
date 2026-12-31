@@ -58,19 +58,40 @@ enum WebDAVBrowserUI {
                 leadingVisual = ""
             }
 
-            let downloadButton = isDir.boolValue ? "" : """
+            let downloadButton = (isDir.boolValue || isAudio) ? "" : """
                 <a class="action-btn" href="\(escapeAttribute(href))" download title="Download" aria-label="Download \(escapeAttribute(name))">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
                 </a>
             """
 
+            let nameLink: String
+            if isDir.boolValue {
+                nameLink = """
+                <a class="item-link" href="\(escapeAttribute(href))">
+                    \(leadingVisual)
+                    <span class="item-name">\(escapeHTML(name))</span>
+                </a>
+                """
+            } else if isAudio {
+                nameLink = """
+                <span class="item-static">
+                    \(leadingVisual)
+                    <span class="item-name">\(escapeHTML(name))</span>
+                </span>
+                """
+            } else {
+                nameLink = """
+                <a class="item-link" href="\(escapeAttribute(href))" download>
+                    \(leadingVisual)
+                    <span class="item-name">\(escapeHTML(name))</span>
+                </a>
+                """
+            }
+
             rows += """
             <tr data-name="\(escapeAttribute(name))" data-href="\(escapeAttribute(href))" data-kind="\(kind)">
                 <td class="name-cell">
-                    <a class="item-link" href="\(escapeAttribute(href))"\(isDir.boolValue ? "" : " download")>
-                        \(leadingVisual)
-                        <span class="item-name">\(escapeHTML(name))</span>
-                    </a>
+                    \(nameLink)
                 </td>
                 <td class="size-cell">\(escapeHTML(sizeText))</td>
                 <td class="date-cell">\(escapeHTML(dateFormatter.string(from: modDate)))</td>
@@ -186,7 +207,7 @@ enum WebDAVBrowserUI {
         tbody tr:hover { background: rgba(255,255,255,.035); }
         td { padding: 11px 16px; vertical-align: middle; }
         .name-cell { min-width: 240px; }
-        .item-link { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; min-width: 0; max-width: 100%; }
+        .item-link, .item-static { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; min-width: 0; max-width: 100%; }
         .item-link:hover .item-name { text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 3px; }
         .folder-icon { width: 17px; height: 17px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
         .folder-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
