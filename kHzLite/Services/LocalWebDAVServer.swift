@@ -8,6 +8,28 @@ extension Notification.Name {
     static let stashTransferFolderChanged = Notification.Name("stashTransferFolderChanged")
 }
 
+enum TransferState: String, Codable {
+    case uploading
+    case completed
+    case failed
+    case cancelled
+}
+
+struct TransferRecord: Codable, Identifiable, Equatable {
+    let id: UUID
+    let filename: String
+    let relativePath: String
+    let totalBytes: Int64?
+    var transferredBytes: Int64
+    var state: TransferState
+    let date: Date
+
+    var progress: Double? {
+        guard let totalBytes, totalBytes > 0 else { return nil }
+        return min(max(Double(transferredBytes) / Double(totalBytes), 0), 1)
+    }
+}
+
 @Observable
 final class LocalWebDAVServer {
     static let shared = LocalWebDAVServer()
@@ -20,11 +42,13 @@ final class LocalWebDAVServer {
     var errorMessage: String?
     private(set) var username: String
     private(set) var password: String
+    private(set) var transfers: [TransferRecord] = []
 
     private static let credentialsService = "com.khzlite.stash.transfer.credentials"
     private static let usernameAccount = "username"
     private static let passwordAccount = "password"
     private static let enabledKey = "stash.transfer.localServerEnabled.v1"
+    private static let transfersKey = "stash.transfer.recentTransfers.v1"
 
     private let queue = DispatchQueue(label: "com.khzlite.webdav", qos: .userInitiated)
     private let credentialLock = NSLock()
@@ -67,6 +91,8 @@ final class LocalWebDAVServer {
         if savedPassword == nil {
             KeychainStore.setString(resolvedPassword, service: Self.credentialsService, account: Self.passwordAccount)
         }
+
+        self.transfers = Self.loadRecentTransfers()
 
         let center = NotificationCenter.default
         observers.append(center.addObserver(
@@ -287,5 +313,69 @@ final class LocalWebDAVServer {
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: .stashTransferFolderChanged, object: nil)
         }
+    }
+
+    // MARK: - Recent transfers
+
+    func beginUpload(relativePath: String, filename: String, totalBytes: Int64?) -> UUID {
+        let record = TransferRecord(
+            id: UUID(),
+            filename: filename,
+            relativePath: relativePath,
+            totalBytes: totalBytes,
+            transferredBytes: 0,
+            state: .uploading,
+            date: Date()
+        )
+        DispatchQueue.main.async {
+            self.transfers.insert(record, at: 0)
+        }
+        return record.id
+    }
+
+    func updateUploadProgress(id: UUID, bytes: Int64) {
+        DispatchQueue.main.async {
+            guard let index = self.transfers.firstIndex(where: { $0.id == id }),
+                  self.transfers[index].state == .uploading else { return }
+            if let total = self.transfers[index].totalBytes {
+                self.transfers[index].transferredBytes = min(max(bytes, 0), total)
+            } else {
+                self.transfers[index].transferredBytes = max(bytes, 0)
+            }
+        }
+    }
+
+    func finishUpload(id: UUID, success: Bool) {
+        DispatchQueue.main.async {
+            guard let index = self.transfers.firstIndex(where: { $0.id == id }) else { return }
+            self.transfers[index].state = success ? .completed : .failed
+            if success, let total = self.transfers[index].totalBytes {
+                self.transfers[index].transferredBytes = total
+            }
+            self.persistRecentTransfers()
+        }
+    }
+
+    func cancelUpload(id: UUID) {
+        DispatchQueue.main.async {
+            guard let index = self.transfers.firstIndex(where: { $0.id == id }),
+                  self.transfers[index].state == .uploading else { return }
+            self.transfers[index].state = .cancelled
+            self.persistRecentTransfers()
+        }
+    }
+
+    private func persistRecentTransfers() {
+        let finished = transfers.filter { $0.state != .uploading }.prefix(50)
+        guard let data = try? JSONEncoder().encode(Array(finished)) else { return }
+        UserDefaults.standard.set(data, forKey: Self.transfersKey)
+    }
+
+    private static func loadRecentTransfers() -> [TransferRecord] {
+        guard let data = UserDefaults.standard.data(forKey: Self.transfersKey),
+              let decoded = try? JSONDecoder().decode([TransferRecord].self, from: data) else {
+            return []
+        }
+        return decoded.filter { $0.state != .uploading }
     }
 }

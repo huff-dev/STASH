@@ -125,6 +125,9 @@ final class WebDAVConnection {
     private var bodyFileURL: URL?
     private var bodyFileHandle: FileHandle?
     private var sentContinue = false
+    private var uploadTransferID: UUID?
+    private var lastProgressReportDate = Date.distantPast
+    private var lastProgressReportBytes: Int64 = 0
 
     init(connection: NWConnection, server: LocalWebDAVServer, queue: DispatchQueue) {
         self.connection = connection
@@ -230,11 +233,18 @@ final class WebDAVConnection {
             if isChunked {
                 state = .body
                 guard prepareBodyStorage(isChunked: true, contentLength: 0) else { return }
+                if request.method == "PUT" {
+                    uploadTransferID = server?.beginUpload(
+                        relativePath: request.resolved.relativePath,
+                        filename: request.resolved.url.lastPathComponent,
+                        totalBytes: nil
+                    )
+                }
                 consumeBodyBuffer()
                 return
             }
 
-            if contentLength == 0 {
+            if contentLength == 0 && request.method != "PUT" {
                 completeRequest()
                 return
             }
@@ -242,6 +252,17 @@ final class WebDAVConnection {
             guard prepareBodyStorage(isChunked: false, contentLength: contentLength) else { return }
             bodyExpectedLength = contentLength
             state = .body
+            if request.method == "PUT" {
+                uploadTransferID = server?.beginUpload(
+                    relativePath: request.resolved.relativePath,
+                    filename: request.resolved.url.lastPathComponent,
+                    totalBytes: Int64(contentLength)
+                )
+            }
+            if contentLength == 0 {
+                completeRequest()
+                return
+            }
             consumeBodyBuffer()
 
         case .body:
@@ -327,7 +348,6 @@ final class WebDAVConnection {
             let take = min(remaining, buffer.count)
             appendBody(Data(buffer.prefix(take)))
             buffer.removeFirst(take)
-            bodyReceived += take
             if bodyReceived >= bodyExpectedLength {
                 completeRequest()
             }
@@ -390,6 +410,17 @@ final class WebDAVConnection {
         } else {
             bodyData.append(data)
         }
+        bodyReceived += data.count
+        if let uploadTransferID {
+            let now = Date()
+            if now.timeIntervalSince(lastProgressReportDate) >= 0.1
+                || bodyReceived == bodyExpectedLength
+                || bodyReceived - lastProgressReportBytes >= 512 * 1024 {
+                lastProgressReportDate = now
+                lastProgressReportBytes = bodyReceived
+                server?.updateUploadProgress(id: uploadTransferID, bytes: Int64(bodyReceived))
+            }
+        }
     }
 
     private func completeRequest() {
@@ -403,6 +434,11 @@ final class WebDAVConnection {
             bodyFileURL: bodyFileURL,
             server: server
         )
+        if let uploadTransferID {
+            let success = response.status == 201 || response.status == 204
+            server.finishUpload(id: uploadTransferID, success: success)
+            self.uploadTransferID = nil
+        }
         send(response)
     }
 
@@ -507,6 +543,10 @@ final class WebDAVConnection {
         bodyFileHandle = nil
         if let bodyFileURL {
             try? FileManager.default.removeItem(at: bodyFileURL)
+        }
+        if let uploadTransferID {
+            server?.cancelUpload(id: uploadTransferID)
+            self.uploadTransferID = nil
         }
         connection.cancel()
         if notify {

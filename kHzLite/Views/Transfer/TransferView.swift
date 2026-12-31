@@ -30,6 +30,7 @@ struct TransferView: View {
 
                     deviceCard
                     serverCard
+                    recentTransfersCard
 
                     Text("Connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
                         .font(Theme.font(13, weight: .regular))
@@ -234,6 +235,132 @@ struct TransferView: View {
         .padding(18)
         .contentCard()
         .padding(.horizontal, Theme.horizontalPadding)
+    }
+
+    private var recentTransfersCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Recent Transfers")
+                .font(Theme.font(17, weight: .semibold))
+                .foregroundStyle(.primary)
+
+            if server.transfers.isEmpty {
+                Text("Files uploaded to your Stash folder will appear here.")
+                    .font(Theme.font(14, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(server.transfers) { transfer in
+                        transferRow(transfer)
+                        if transfer.id != server.transfers.last?.id {
+                            Divider()
+                                .overlay(Theme.separator)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .contentCard()
+        .padding(.horizontal, Theme.horizontalPadding)
+    }
+
+    private func transferRow(_ transfer: TransferRecord) -> some View {
+        let ext = transfer.filename.split(separator: ".").last.map { String($0).lowercased() } ?? ""
+        let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "aiff", "aif", "flac", "caf"]
+        let isAudio = audioExtensions.contains(ext)
+        let tint: Color
+        switch transfer.state {
+        case .uploading: tint = Theme.accent
+        case .completed: tint = Color(hex: "58D477")
+        case .failed: tint = Color.red
+        case .cancelled: tint = Theme.secondaryText
+        }
+
+        return HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(tint.opacity(0.12))
+                Image(systemName: isAudio ? "music.note" : "doc")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+            .frame(width: 36, height: 36)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(transfer.filename)
+                        .font(Theme.font(15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    Text(transferStateLabel(transfer))
+                        .font(Theme.font(12, weight: .semibold))
+                        .foregroundStyle(tint)
+                }
+
+                if let progress = transfer.progress {
+                    ProgressView(value: progress)
+                        .progressViewStyle(.linear)
+                        .tint(tint)
+                } else if transfer.state == .uploading {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                        .tint(tint)
+                } else {
+                    ProgressView(value: transfer.state == .completed ? 1 : 0, total: 1)
+                        .progressViewStyle(.linear)
+                        .tint(tint)
+                }
+
+                Text(transferSubtitle(transfer))
+                    .font(Theme.font(12, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func transferStateLabel(_ transfer: TransferRecord) -> String {
+        switch transfer.state {
+        case .uploading:
+            if let progress = transfer.progress {
+                return "\(Int((progress * 100).rounded()))%"
+            }
+            return "Uploading"
+        case .completed:
+            return "Completed"
+        case .failed:
+            return "Failed"
+        case .cancelled:
+            return "Cancelled"
+        }
+    }
+
+    private func transferSubtitle(_ transfer: TransferRecord) -> String {
+        let received = byteText(transfer.transferredBytes)
+        switch transfer.state {
+        case .uploading:
+            if let total = transfer.totalBytes, total > 0 {
+                return "\(received) of \(byteText(total))"
+            }
+            return "\(received) uploaded"
+        case .completed:
+            if let total = transfer.totalBytes {
+                return "\(byteText(total)) saved to Stash"
+            }
+            return "Saved to Stash"
+        case .failed:
+            return "Upload failed"
+        case .cancelled:
+            return "Upload cancelled"
+        }
+    }
+
+    private func byteText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     private func loadCredentialsIfNeeded() {
