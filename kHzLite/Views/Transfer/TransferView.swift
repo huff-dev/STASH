@@ -28,7 +28,7 @@ struct TransferView: View {
                     serverCard
                     recentTransfersCard
 
-                    Text("Connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
+                    Text("Open the server address in a web browser on your laptop to browse, upload, rename, or delete files. You can also connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
                         .font(Theme.font(13, weight: .regular))
                         .foregroundStyle(Theme.tertiaryText)
                         .fixedSize(horizontal: false, vertical: true)
