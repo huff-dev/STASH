@@ -194,7 +194,7 @@ struct TransferView: View {
                 Text("Password")
                     .font(Theme.font(12, weight: .semibold))
                     .foregroundStyle(Theme.tertiaryText)
-                SecureField("Password", text: $password)
+                TextField("Password", text: $password)
                     .font(Theme.font(15, weight: .regular))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
