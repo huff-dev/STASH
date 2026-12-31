@@ -34,7 +34,18 @@ struct TransferRecord: Codable, Identifiable, Equatable {
 final class LocalWebDAVServer {
     static let shared = LocalWebDAVServer()
     static let port: UInt16 = 8443
-    static let logoPNGData: Data? = UIImage(named: "Logo")?.pngData()
+    static let logoPNGData: Data? = {
+        guard let image = UIImage(named: "Logo") else { return nil }
+        let height: CGFloat = 72
+        let scale = height / max(image.size.height, 1)
+        let size = CGSize(width: image.size.width * scale, height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.pngData()
+    }()
 
     private(set) var isEnabled: Bool
     private(set) var isRunning = false

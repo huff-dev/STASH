@@ -472,13 +472,9 @@ final class WebDAVConnection {
         case .data(let data):
             var payload = headData
             payload.append(data)
-            connection.send(content: payload, completion: .contentProcessed { [weak self] _ in
-                self?.close()
-            })
+            sendDataAndClose(payload)
         case .empty:
-            connection.send(content: headData, completion: .contentProcessed { [weak self] _ in
-                self?.close()
-            })
+            sendDataAndClose(headData)
         case .file(let url, let start, let fileLength):
             connection.send(content: headData, completion: .contentProcessed { [weak self] error in
                 guard error == nil else {
@@ -488,6 +484,44 @@ final class WebDAVConnection {
                 self?.streamFile(url: url, start: start, length: fileLength)
             })
         }
+    }
+
+    private func sendDataAndClose(_ data: Data) {
+        guard !closed else { return }
+        let chunkSize = 32 * 1024
+        let chunk = data.count > chunkSize ? Data(data.prefix(chunkSize)) : data
+        let remaining = data.count > chunkSize ? Data(data.dropFirst(chunkSize)) : Data()
+        if remaining.isEmpty {
+            connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
+                guard let self else { return }
+                if error == nil {
+                    self.finishSending()
+                } else {
+                    self.close()
+                }
+            })
+            return
+        }
+        connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
+            guard let self else { return }
+            guard error == nil else {
+                self.close()
+                return
+            }
+            self.sendDataAndClose(remaining)
+        })
+    }
+
+    private func finishSending() {
+        guard !closed else { return }
+        connection.send(
+            content: nil,
+            contentContext: .finalMessage,
+            isComplete: true,
+            completion: .contentProcessed { [weak self] _ in
+                self?.close()
+            }
+        )
     }
 
     private func streamFile(url: URL, start: Int64, length: Int64) {
@@ -512,7 +546,7 @@ final class WebDAVConnection {
         }
         if remaining <= 0 {
             try? handle.close()
-            close()
+            finishSending()
             return
         }
         let readSize = Int(min(remaining, 256 * 1024))
