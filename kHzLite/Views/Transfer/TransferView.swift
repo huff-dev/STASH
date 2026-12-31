@@ -15,16 +15,6 @@ struct TransferView: View {
         UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
     }
 
-    private var machineIdentifier: String {
-        var systemInfo = utsname()
-        uname(&systemInfo)
-        return withUnsafePointer(to: &systemInfo.machine) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: 1) {
-                String(cString: $0)
-            }
-        }
-    }
-
     private var serverURL: String? {
         guard let ipAddress, !ipAddress.isEmpty else { return nil }
         return "https://\(ipAddress):\(LocalWebDAVServer.port)"
@@ -40,7 +30,6 @@ struct TransferView: View {
 
                     deviceCard
                     serverCard
-                    credentialsCard
 
                     Text("Connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
                         .font(Theme.font(13, weight: .regular))
@@ -84,7 +73,7 @@ struct TransferView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
-                Text("\(UIDevice.current.model) · \(machineIdentifier)")
+                Text(UIDevice.current.model)
                     .font(Theme.font(14, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
@@ -179,28 +168,8 @@ struct TransferView: View {
                 }
             }
 
-            if let fingerprint = server.certificateFingerprint {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Certificate Fingerprint (SHA-256)")
-                        .font(Theme.font(12, weight: .semibold))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .textCase(.uppercase)
-                        .tracking(0.4)
-                    Text(fingerprint)
-                        .font(.system(size: 10.5, weight: .regular, design: .monospaced))
-                        .foregroundStyle(Theme.secondaryText)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .padding(18)
-        .contentCard()
-        .padding(.horizontal, Theme.horizontalPadding)
-    }
+            Divider().overlay(Theme.separator)
 
-    private var credentialsCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
             Text("Server Credentials")
                 .font(Theme.font(17, weight: .semibold))
                 .foregroundStyle(.primary)
