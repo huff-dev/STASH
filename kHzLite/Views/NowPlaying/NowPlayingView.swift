@@ -86,7 +86,8 @@ struct NowPlayingView: View {
                     localID: song.id,
                     localArtworkURL: song.localArtworkFileURL,
                     animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
-                    animationRevision: library.albumAnimationRevision
+                    animationRevision: library.albumAnimationRevision,
+                    isPlaying: player.isPlaying
                 )
                 .id(song.id)
             }
@@ -118,6 +119,8 @@ struct NowPlayingView: View {
                                 size: classicArtSize,
                                 cornerRadius: 22
                             )
+                            .scaleEffect(player.isPlaying ? 1.04 : 1.0, anchor: .center)
+                            .animation(.easeInOut(duration: 0.65), value: player.isPlaying)
                             .id(song.id)
                             .padding(.bottom, 20)
                         }
