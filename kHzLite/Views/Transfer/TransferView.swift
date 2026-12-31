@@ -11,10 +11,6 @@ struct TransferView: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    private var deviceIconName: String {
-        UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-    }
-
     private var serverURL: String? {
         guard let ipAddress, !ipAddress.isEmpty else { return nil }
         return "https://\(ipAddress):\(LocalWebDAVServer.port)"
@@ -28,7 +24,6 @@ struct TransferView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     ScreenTitle(text: "Transfer")
 
-                    deviceCard
                     serverCard
                     recentTransfersCard
 
@@ -58,37 +53,6 @@ struct TransferView: View {
         .onChange(of: server.isRunning) { _, _ in
             refreshNetworkInfo()
         }
-    }
-
-    private var deviceCard: some View {
-        HStack(alignment: .center, spacing: 16) {
-            Image(systemName: deviceIconName)
-                .font(.system(size: 54, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Theme.accent)
-                .frame(width: 78, height: 78)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(UIDevice.current.name)
-                    .font(Theme.font(20, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(UIDevice.current.model)
-                    .font(Theme.font(14, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
-
-                Text("\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)")
-                    .font(Theme.font(14, weight: .regular))
-                    .foregroundStyle(Theme.secondaryText)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(18)
-        .contentCard()
-        .padding(.horizontal, Theme.horizontalPadding)
     }
 
     private var serverCard: some View {
