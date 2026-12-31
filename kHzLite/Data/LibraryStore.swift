@@ -1158,10 +1158,6 @@ final class LibraryStore {
             return []
         }
 
-        // Keep at least one visible folder inside Documents so iOS Files lists the
-        // Stash app container under On My iPhone even before music is added.
-        let musicFolder = documents.appendingPathComponent("Music", isDirectory: true)
-        try? fileManager.createDirectory(at: musicFolder, withIntermediateDirectories: true)
         ensureFolderCacheDirectories()
 
         let resourceKeys: [URLResourceKey] = [
