@@ -228,17 +228,6 @@ struct PlaylistDetailView: View {
                 size: 300,
                 cornerRadius: 20
             )
-            .overlay(alignment: .topTrailing) {
-                if playlist.isCustom {
-                    StashFolderBadge(showsAppIcon: false, height: 26)
-                        .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
-                        .padding(8)
-                } else {
-                    AppleMusicBadge()
-                        .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
-                        .padding(8)
-                }
-            }
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
 
@@ -253,13 +242,22 @@ struct PlaylistDetailView: View {
                     .font(Theme.font(15, weight: .regular))
                     .foregroundStyle(Theme.secondaryText)
 
-                HStack(spacing: 6) {
-                    Text("\(playlist.songs.count) \(playlist.songs.count == 1 ? "song" : "songs")")
-                    Text("•")
-                    Text(playlist.totalDuration.compactDuration)
+                HStack(alignment: .center, spacing: 8) {
+                    Text("\(playlist.songs.count) \(playlist.songs.count == 1 ? "song" : "songs") • \(playlist.totalDuration.compactDuration)")
+                        .font(Theme.font(14, weight: .regular))
+                        .foregroundStyle(Theme.secondaryText)
+
+                    Spacer(minLength: 8)
+
+                    if playlist.isCustom {
+                        StashFolderBadge(showsAppIcon: false, height: 26)
+                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                    } else {
+                        AppleMusicBadge()
+                            .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
+                    }
                 }
-                .font(Theme.font(14, weight: .medium))
-                .foregroundStyle(Theme.secondaryText)
+                .padding(.top, 4)
             }
             .padding(.horizontal, Theme.horizontalPadding)
             .padding(.top, 22)
