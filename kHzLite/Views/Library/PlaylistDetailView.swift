@@ -334,10 +334,10 @@ struct PlaylistDetailView: View {
                     title: "From your Apple Music library",
                     message: "To change this playlist's songs, edit it in Apple Music and refresh Stash."
                 ) {
-                    Image(systemName: "music.note")
+                    Image("AppleMusicIcon")
+                        .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 24, height: 30)
                         .foregroundStyle(Theme.secondaryText)
                 }
             }

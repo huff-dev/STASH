@@ -146,10 +146,10 @@ struct ArtistDetailView: View {
             title: "From your library",
             message: "Stats and top songs are calculated from the tracks in your own library."
         ) {
-            Image(systemName: "music.note")
+            Image("AppleMusicIcon")
+                .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 24, height: 30)
                 .foregroundStyle(Theme.secondaryText)
         }
         .padding(.horizontal, Theme.horizontalPadding)

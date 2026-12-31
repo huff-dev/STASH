@@ -390,10 +390,10 @@ struct AlbumDetailView: View {
                     title: "From your Apple Music library",
                     message: "Stash plays Apple Music tracks through the media player, so streaming and downloads stay in sync with your library."
                 ) {
-                    Image(systemName: "music.note")
+                    Image("AppleMusicIcon")
+                        .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 24, height: 30)
                         .foregroundStyle(Theme.secondaryText)
                 }
             } else {
