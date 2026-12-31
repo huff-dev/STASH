@@ -21,7 +21,6 @@ enum WebDAVBrowserUI {
             return lhs.lastPathComponent.localizedCaseInsensitiveCompare(rhs.lastPathComponent) == .orderedAscending
         }
 
-        let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "wave", "aif", "aiff", "flac", "caf"]
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateStyle = .medium
@@ -36,25 +35,8 @@ enum WebDAVBrowserUI {
             let modDate = (attributes[.modificationDate] as? Date) ?? Date()
             let name = child.lastPathComponent
             let href = WebDAVPath.href(for: child, root: root, isDirectory: isDir.boolValue)
-            let ext = child.pathExtension.lowercased()
-            let isAudio = audioExtensions.contains(ext)
-            let kind = isDir.boolValue ? "folder" : (isAudio ? "audio" : "file")
+            let kind = isDir.boolValue ? "folder" : "file"
             let sizeText = isDir.boolValue ? "—" : ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-
-            let icon: String
-            if isDir.boolValue {
-                icon = """
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.1c.7 0 1.4.3 1.9.8l1 1.1h6A2.5 2.5 0 0 1 21 8.4v8.6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V6.5Z"/></svg>
-                """
-            } else if isAudio {
-                icon = """
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2-2.45V6.8l10-2v9.2a2.5 2.5 0 1 1-2-2.45V7.4l-6 1.2v8.9Z"/></svg>
-                """
-            } else {
-                icon = """
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h7.2L18 7.3v11.2A2.5 2.5 0 0 1 15.5 21h-9A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3Zm7 1.8V8H17l-3.5-3.2Z"/></svg>
-                """
-            }
 
             let downloadButton = isDir.boolValue ? "" : """
                 <a class="action-btn" href="\(escapeAttribute(href))" download title="Download" aria-label="Download \(escapeAttribute(name))">
@@ -66,7 +48,6 @@ enum WebDAVBrowserUI {
             <tr data-name="\(escapeAttribute(name))" data-href="\(escapeAttribute(href))" data-kind="\(kind)">
                 <td class="name-cell">
                     <a class="item-link" href="\(escapeAttribute(href))"\(isDir.boolValue ? "" : " download")>
-                        <span class="item-icon \(kind)">\(icon)</span>
                         <span class="item-name">\(escapeHTML(name))</span>
                     </a>
                 </td>
@@ -89,7 +70,6 @@ enum WebDAVBrowserUI {
         if rows.isEmpty {
             contentHTML = """
             <div class="empty-state">
-                <div class="empty-icon">♪</div>
                 <h2>This folder is empty</h2>
                 <p>Upload songs or create a folder to get started.</p>
             </div>
@@ -130,24 +110,23 @@ enum WebDAVBrowserUI {
         <style>
         :root {
             color-scheme: dark;
-            --bg: #0A0A0B;
-            --surface: #171719;
-            --surface-2: #202023;
-            --surface-3: #29292D;
-            --border: rgba(255,255,255,.09);
-            --text: #F5F5F7;
-            --muted: #9A9AA3;
-            --faint: #6F6F78;
-            --accent: #58D477;
-            --accent-soft: rgba(88,212,119,.14);
-            --gold: #FFD60A;
-            --danger: #FF453A;
-            --danger-soft: rgba(255,69,58,.13);
+            --bg: #070707;
+            --surface: #111111;
+            --surface-2: #1A1A1A;
+            --surface-3: #242424;
+            --border: rgba(255,255,255,.10);
+            --text: #FAFAFA;
+            --muted: #A3A3A3;
+            --faint: #737373;
+            --accent: #FFFFFF;
+            --accent-soft: rgba(255,255,255,.09);
+            --danger: #FFFFFF;
+            --danger-soft: rgba(255,255,255,.13);
         }
         * { box-sizing: border-box; }
         html, body { min-height: 100%; margin: 0; }
         body {
-            background: radial-gradient(900px 460px at 50% -220px, #232327 0%, var(--bg) 70%);
+            background: radial-gradient(900px 460px at 50% -220px, #1B1B1B 0%, var(--bg) 70%);
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
             -webkit-font-smoothing: antialiased;
@@ -161,8 +140,8 @@ enum WebDAVBrowserUI {
         .brand-divider { width: 1px; height: 24px; background: var(--border); }
         .brand-page { color: var(--muted); font-size: 15px; font-weight: 500; white-space: nowrap; }
         .pill { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: rgba(255,255,255,.04); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
-        .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(88,212,119,.7); }
-        .card { background: rgba(23,23,25,.88); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.35); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); overflow: hidden; }
+        .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 10px rgba(255,255,255,.35); }
+        .card { background: rgba(17,17,17,.90); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.35); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); overflow: hidden; }
         .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
         .crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
         .crumb { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 9px; border-radius: 9px; transition: background .15s, color .15s; }
@@ -173,11 +152,11 @@ enum WebDAVBrowserUI {
         .btn { appearance: none; border: 1px solid var(--border); background: rgba(255,255,255,.075); color: var(--text); border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 650; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; transition: transform .12s, background .15s, border-color .15s; }
         .btn:hover { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.16); }
         .btn:active { transform: scale(.97); }
-        .btn.primary { background: var(--accent); border-color: transparent; color: #07160B; }
-        .btn.primary:hover { background: #6BE089; }
+        .btn.primary { background: var(--accent); border-color: transparent; color: #000000; }
+        .btn.primary:hover { background: #D4D4D4; }
         .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .drop-hint { padding: 0 18px; max-height: 0; overflow: hidden; color: var(--accent); font-size: 12.5px; font-weight: 600; transition: max-height .2s, padding .2s; text-align: center; background: var(--accent-soft); }
-        .drop-hint.active { max-height: 46px; padding: 13px 18px; border-bottom: 1px solid rgba(88,212,119,.22); }
+        .drop-hint.active { max-height: 46px; padding: 13px 18px; border-bottom: 1px solid rgba(255,255,255,.16); }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; }
         thead th { text-align: left; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 12px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -188,11 +167,6 @@ enum WebDAVBrowserUI {
         .name-cell { min-width: 240px; }
         .item-link { display: inline-flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; min-width: 0; max-width: 100%; }
         .item-link:hover .item-name { text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 3px; }
-        .item-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: rgba(255,255,255,.07); }
-        .item-icon svg { width: 19px; height: 19px; fill: currentColor; }
-        .item-icon.folder { color: var(--gold); background: rgba(255,214,10,.11); }
-        .item-icon.audio { color: var(--accent); background: var(--accent-soft); }
-        .item-icon.file { color: #C7C7CC; }
         .item-name { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .size-cell, .date-cell { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
         .actions-cell { text-align: right; white-space: nowrap; }
@@ -201,11 +175,10 @@ enum WebDAVBrowserUI {
         .action-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
         .action-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .empty-state { padding: 70px 24px; text-align: center; color: var(--muted); }
-        .empty-icon { width: 58px; height: 58px; border-radius: 18px; background: rgba(255,255,255,.07); display: inline-flex; align-items: center; justify-content: center; color: var(--gold); font-size: 25px; margin-bottom: 14px; }
         .empty-state h2 { margin: 0; font-size: 18px; color: var(--text); }
         .empty-state p { margin: 6px 0 0; font-size: 13px; }
         .footer-note { color: var(--faint); font-size: 12px; text-align: center; padding: 18px 12px 0; }
-        .upload-panel { position: fixed; right: 18px; bottom: 18px; width: min(380px, calc(100% - 36px)); background: rgba(23,23,25,.96); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.55); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); overflow: hidden; z-index: 10; }
+        .upload-panel { position: fixed; right: 18px; bottom: 18px; width: min(380px, calc(100% - 36px)); background: rgba(17,17,17,.96); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.55); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); overflow: hidden; z-index: 10; }
         .upload-panel.hidden { display: none; }
         .upload-header { padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--border); }
         .upload-close { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; }
@@ -228,9 +201,9 @@ enum WebDAVBrowserUI {
             tbody tr { padding: 8px 6px; }
             td { padding: 4px 10px; }
             .size-cell, .date-cell { display: inline-block; width: auto; }
-            .size-cell { margin-left: 54px; }
+            .size-cell { margin-left: 0; }
             .date-cell { margin-left: 10px; }
-            .actions-cell { text-align: left; padding-left: 54px; }
+            .actions-cell { text-align: left; padding-left: 10px; }
             .name-cell { min-width: 0; }
             .item-name { max-width: calc(100vw - 120px); }
         }
