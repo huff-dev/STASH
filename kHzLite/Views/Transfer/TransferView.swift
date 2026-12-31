@@ -10,6 +10,7 @@ struct TransferView: View {
     @State private var ipAddress: String?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(LibraryStore.self) private var library
 
     private var serverURL: String? {
         guard let ipAddress, !ipAddress.isEmpty else { return nil }
@@ -244,14 +245,26 @@ struct TransferView: View {
         }
 
         return HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(tint.opacity(0.12))
-                Image(systemName: isAudio ? "music.note" : "doc")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(tint)
+            if let artworkSong = artworkSong(for: transfer) {
+                ArtworkView(
+                    item: nil,
+                    cornerRadius: 9,
+                    pixelSize: 120,
+                    localArtworkData: artworkSong.localArtworkData,
+                    localID: artworkSong.id,
+                    localArtworkURL: artworkSong.localArtworkFileURL
+                )
+                .frame(width: 42, height: 42)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(tint.opacity(0.12))
+                    Image(systemName: isAudio ? "music.note" : "doc")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 42, height: 42)
             }
-            .frame(width: 36, height: 36)
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
@@ -287,6 +300,23 @@ struct TransferView: View {
             }
         }
         .padding(.vertical, 10)
+    }
+
+    private func artworkSong(for transfer: TransferRecord) -> Song? {
+        let ext = transfer.filename.split(separator: ".").last.map { String($0).lowercased() } ?? ""
+        let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "aiff", "aif", "flac", "caf"]
+        guard audioExtensions.contains(ext),
+              let rootURL = LocalWebDAVServer.shared.rootURL else { return nil }
+        let relativePath = transfer.relativePath.hasPrefix("/")
+            ? String(transfer.relativePath.dropFirst())
+            : transfer.relativePath
+        let fileURL = rootURL.appendingPathComponent(relativePath).standardizedFileURL
+        return library.songs.first { song in
+            guard song.source == .folder,
+                  song.localArtworkFileURL != nil || song.localArtworkData != nil,
+                  let songURL = song.fileURL?.standardizedFileURL else { return false }
+            return songURL.path == fileURL.path
+        }
     }
 
     private func transferStateLabel(_ transfer: TransferRecord) -> String {
