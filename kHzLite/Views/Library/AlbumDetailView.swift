@@ -426,13 +426,31 @@ struct AlbumDetailView: View {
     private func albumCopyrightText(_ album: Album) -> String? {
         var values: [String] = []
         for credit in album.songs.flatMap(\.credits) where credit.role == "Copyright" {
-            let value = credit.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            let value = cleanedCopyrightValue(credit.value)
             guard !value.isEmpty else { continue }
             if !values.contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) {
                 values.append(value)
             }
         }
         return values.isEmpty ? nil : values.joined(separator: " • ")
+    }
+
+    private func cleanedCopyrightValue(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefixes = ["copyright:", "copyright :", "credits:", "credit:"]
+        for prefix in prefixes where text.lowercased().hasPrefix(prefix) {
+            text = String(text.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            break
+        }
+        if text.lowercased().hasPrefix("copyright ") {
+            let rest = String(text.dropFirst("copyright".count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if rest.hasPrefix("©") || rest.hasPrefix("℗") || rest.hasPrefix("(C)") ||
+                rest.hasPrefix("(c)") || rest.first?.isNumber == true {
+                text = rest
+            }
+        }
+        return text
     }
 
     @ViewBuilder
