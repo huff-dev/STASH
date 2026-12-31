@@ -519,7 +519,13 @@ final class WebDAVConnection {
             contentContext: .finalMessage,
             isComplete: true,
             completion: .contentProcessed { [weak self] _ in
-                self?.close()
+                guard let self, !self.closed else { return }
+                self.connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, _, _ in
+                    self?.close()
+                }
+                self.queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+                    self?.close()
+                }
             }
         )
     }
@@ -549,7 +555,7 @@ final class WebDAVConnection {
             finishSending()
             return
         }
-        let readSize = Int(min(remaining, 256 * 1024))
+        let readSize = Int(min(remaining, 32 * 1024))
         do {
             guard let chunk = try handle.read(upToCount: readSize), !chunk.isEmpty else {
                 try? handle.close()

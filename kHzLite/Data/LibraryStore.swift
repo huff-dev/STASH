@@ -1004,6 +1004,30 @@ final class LibraryStore {
         return url
     }
 
+    /// Returns a small cached JPEG thumbnail for the browser transfer page.
+    static func browserArtworkThumbnailData(for url: URL, relativePath: String) -> Data? {
+        let fm = FileManager.default
+        let attrs = try? fm.attributesOfItem(atPath: url.path)
+        let fileSize = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+        let modified = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let key = syntheticMediaID("browser-artwork|\(relativePath)|\(fileSize)|\(modified)")
+        guard let directory = folderCacheDirectory()?.appendingPathComponent("BrowserArtwork", isDirectory: true) else {
+            return nil
+        }
+        let cacheURL = directory.appendingPathComponent("\(key).jpg")
+        if let cached = try? Data(contentsOf: cacheURL) {
+            return cached
+        }
+        let sourceData = cachedFolderArtworkFileURL(forRelativePath: relativePath)
+            .flatMap { try? Data(contentsOf: $0) }
+        let thumbnail = sourceData.flatMap { compressedArtworkData($0, maxDimension: 360) }
+            ?? folderArtworkData(for: url, maxDimension: 360)
+        guard let thumbnail else { return nil }
+        try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? thumbnail.write(to: cacheURL, options: .atomic)
+        return thumbnail
+    }
+
     /// Extracts embedded artwork for browser transfer listings without waiting
     /// for the folder library index to refresh.
     static func folderArtworkData(for url: URL, maxDimension: CGFloat = 360) -> Data? {

@@ -98,13 +98,10 @@ enum WebDAVHandler {
               FileManager.default.fileExists(atPath: target.url.path) else {
             return .text(404, "Not Found")
         }
-        let data: Data?
-        if let cachedURL = LibraryStore.cachedFolderArtworkFileURL(forRelativePath: artworkRelativePath) {
-            data = try? Data(contentsOf: cachedURL)
-        } else {
-            data = LibraryStore.folderArtworkData(for: target.url, maxDimension: 360)
-        }
-        guard let data else {
+        guard let data = LibraryStore.browserArtworkThumbnailData(
+            for: target.url,
+            relativePath: artworkRelativePath
+        ) else {
             return .text(404, "Not Found")
         }
         let headers = [
