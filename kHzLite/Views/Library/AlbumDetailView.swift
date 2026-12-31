@@ -384,23 +384,14 @@ struct AlbumDetailView: View {
     }
 
     private func footer(_ album: Album) -> some View {
-        let creditLines = albumCreditLines(album)
+        let copyrightText = albumCopyrightText(album)
 
         return VStack(alignment: .leading, spacing: 12) {
-            if !creditLines.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(creditLines) { line in
-                        HStack(alignment: .top, spacing: 4) {
-                            Text("\(line.role):")
-                                .font(Theme.font(13, weight: .medium))
-                                .foregroundStyle(Theme.secondaryText)
-                            Text(line.value)
-                                .font(Theme.font(13, weight: .regular))
-                                .foregroundStyle(Theme.secondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
+            if let copyrightText {
+                Text(copyrightText)
+                    .font(Theme.font(13, weight: .regular))
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if album.source == .appleMusic {
@@ -432,36 +423,16 @@ struct AlbumDetailView: View {
         .padding(.bottom, 30)
     }
 
-    private func albumCreditLines(_ album: Album) -> [AlbumCreditLine] {
-        let credits = album.songs.flatMap(\.credits)
-        guard !credits.isEmpty else { return [] }
-
-        var grouped: [String: [String]] = [:]
-        for credit in credits {
-            var values = grouped[credit.role] ?? []
-            if !values.contains(where: { $0.caseInsensitiveCompare(credit.value) == .orderedSame }) {
-                values.append(credit.value)
+    private func albumCopyrightText(_ album: Album) -> String? {
+        var values: [String] = []
+        for credit in album.songs.flatMap(\.credits) where credit.role == "Copyright" {
+            let value = credit.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
+            if !values.contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) {
+                values.append(value)
             }
-            grouped[credit.role] = values
         }
-
-        let preferredOrder = [
-            "Record Label",
-            "Recording Studio",
-            "Producer",
-            "Engineer",
-            "Mixed By",
-            "Mastered By"
-        ]
-        let roles = grouped.keys.sorted { lhs, rhs in
-            let lhsIndex = preferredOrder.firstIndex(of: lhs) ?? preferredOrder.count
-            let rhsIndex = preferredOrder.firstIndex(of: rhs) ?? preferredOrder.count
-            if lhsIndex != rhsIndex { return lhsIndex < rhsIndex }
-            return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
-        }
-        return roles.map { role in
-            AlbumCreditLine(role: role, value: (grouped[role] ?? []).joined(separator: ", "))
-        }
+        return values.isEmpty ? nil : values.joined(separator: " • ")
     }
 
     @ViewBuilder
@@ -592,10 +563,4 @@ private struct PickedAnimatedArtwork: Transferable {
             return PickedAnimatedArtwork(url: copy)
         }
     }
-}
-
-private struct AlbumCreditLine: Identifiable {
-    let role: String
-    let value: String
-    var id: String { role }
 }

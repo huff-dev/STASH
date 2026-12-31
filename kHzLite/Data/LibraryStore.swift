@@ -983,8 +983,8 @@ final class LibraryStore {
         guard let url = folderIndexURL(),
               let data = try? Data(contentsOf: url),
               let index = try? JSONDecoder().decode(FolderIndex.self, from: data),
-              index.version == 8 else {
-            return FolderIndex(version: 8, entries: [:])
+              index.version == 9 else {
+            return FolderIndex(version: 9, entries: [:])
         }
         return index
     }
@@ -1463,7 +1463,13 @@ final class LibraryStore {
             (.iTunesMetadataExecProducer, "Producer"),
             (.quickTimeMetadataProducer, "Producer"),
             (.quickTimeUserDataProducer, "Producer"),
-            (.iTunesMetadataSoundEngineer, "Engineer")
+            (.iTunesMetadataSoundEngineer, "Engineer"),
+            (.iTunesMetadataCopyright, "Copyright"),
+            (.id3MetadataCopyright, "Copyright"),
+            (.id3MetadataCopyrightInformation, "Copyright"),
+            (.commonIdentifierCopyrights, "Copyright"),
+            (.quickTimeMetadataCopyright, "Copyright"),
+            (.quickTimeUserDataCopyright, "Copyright")
         ]
 
         for (identifier, role) in mappings {
@@ -1781,6 +1787,8 @@ final class LibraryStore {
                 appendCredit(role: "Mixed By", value: value, to: &tags.credits)
             case "MASTEREDBY", "MASTERED BY", "MASTERINGENGINEER", "MASTERING ENGINEER":
                 appendCredit(role: "Mastered By", value: value, to: &tags.credits)
+            case "COPYRIGHT", "COPYRIGHTNOTICE", "COPYRIGHT NOTICE":
+                appendCredit(role: "Copyright", value: value, to: &tags.credits)
             case "TRACKNUMBER":
                 if tags.trackNumber == nil {
                     tags.trackNumber = Int(value.split(separator: "/").first ?? "")
