@@ -28,6 +28,14 @@ enum SongSource: String, Hashable {
     case folder
 }
 
+/// Embedded production credit such as record label or recording studio.
+struct AudioCredit: Codable, Hashable, Identifiable {
+    let role: String
+    let value: String
+
+    var id: String { "\(role)|\(value)" }
+}
+
 /// A song from either the user's Apple Music / MediaPlayer library or the app folder.
 struct Song: Identifiable, Hashable {
     let source: SongSource
@@ -53,6 +61,7 @@ struct Song: Identifiable, Hashable {
     let dateAdded: Date
     let playCount: Int
     let year: Int?
+    let credits: [AudioCredit]
 
     var isAppleMusic: Bool { source == .appleMusic }
 
@@ -89,6 +98,7 @@ struct Song: Identifiable, Hashable {
         self.dateAdded = mediaItem.dateAdded
         self.playCount = mediaItem.playCount
         self.year = mediaItem.releaseDate.map { Calendar.current.component(.year, from: $0) }
+        self.credits = []
     }
 
     init(
@@ -108,7 +118,8 @@ struct Song: Identifiable, Hashable {
         dateAdded: Date = Date(),
         artworkData: Data? = nil,
         artworkFileURL: URL? = nil,
-        lyrics: String? = nil
+        lyrics: String? = nil,
+        credits: [AudioCredit] = []
     ) {
         let standardizedPath = localFileURL.standardizedFileURL.path
         let identityPath = relativePath ?? standardizedPath
@@ -144,6 +155,7 @@ struct Song: Identifiable, Hashable {
         self.dateAdded = dateAdded
         self.playCount = 0
         self.year = year
+        self.credits = credits
     }
 
     static func == (lhs: Song, rhs: Song) -> Bool { lhs.id == rhs.id }

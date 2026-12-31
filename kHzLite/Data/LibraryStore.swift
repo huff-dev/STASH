@@ -887,6 +887,7 @@ final class LibraryStore {
         var lyrics: String?
         var syncedLyrics: String?
         var isExplicit: Bool?
+        var credits: [AudioCredit] = []
     }
 
     // Formats natively decodable by AVFoundation on iOS. OGG/Opus/WMA/APE are not
@@ -911,6 +912,7 @@ final class LibraryStore {
         var isExplicit: Bool
         var lyrics: String?
         var hasArtwork: Bool
+        var credits: [AudioCredit]?
     }
 
     private struct FolderIndex: Codable {
@@ -981,8 +983,8 @@ final class LibraryStore {
         guard let url = folderIndexURL(),
               let data = try? Data(contentsOf: url),
               let index = try? JSONDecoder().decode(FolderIndex.self, from: data),
-              index.version == 7 else {
-            return FolderIndex(version: 7, entries: [:])
+              index.version == 8 else {
+            return FolderIndex(version: 8, entries: [:])
         }
         return index
     }
@@ -1018,6 +1020,7 @@ final class LibraryStore {
         let artist = value(for: .commonIdentifierArtist) ?? flacTags?.artist
         let album = value(for: .commonIdentifierAlbumName) ?? flacTags?.album ?? candidate.albumFallback
         let genre = extractGenre(from: asset, flacTags: flacTags)
+        let credits = extractCredits(from: asset, flacTags: flacTags)
 
         let artworkInfo = AVMetadataItem.metadataItems(
             from: metadata,
@@ -1048,7 +1051,8 @@ final class LibraryStore {
             losslessQuality: losslessInfo.quality,
             isExplicit: explicit,
             lyrics: embeddedLyrics,
-            hasArtwork: hasArtwork
+            hasArtwork: hasArtwork,
+            credits: credits
         )
     }
 
@@ -1077,7 +1081,8 @@ final class LibraryStore {
             dateAdded: Date(timeIntervalSince1970: record.addedDate),
             artworkData: nil,
             artworkFileURL: artworkFileURL,
-            lyrics: record.lyrics
+            lyrics: record.lyrics,
+            credits: record.credits ?? []
         )
     }
 
@@ -1431,6 +1436,47 @@ final class LibraryStore {
         "Thrash Metal", "Anime", "JPop", "Synthpop"
     ]
 
+    // MARK: Embedded production credits
+
+    private static func appendCredit(role: String, value: String, to credits: inout [AudioCredit]) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let duplicate = credits.contains {
+            $0.role == role && $0.value.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+        if !duplicate {
+            credits.append(AudioCredit(role: role, value: trimmed))
+        }
+    }
+
+    private static func extractCredits(from asset: AVAsset, flacTags: FolderTags?) -> [AudioCredit] {
+        var credits = flacTags?.credits ?? []
+
+        let mappings: [(AVMetadataIdentifier, String)] = [
+            (.iTunesMetadataRecordCompany, "Record Label"),
+            (.iTunesMetadataPublisher, "Record Label"),
+            (.id3MetadataPublisher, "Record Label"),
+            (.quickTimeMetadataPublisher, "Record Label"),
+            (.quickTimeUserDataPublisher, "Record Label"),
+            (.commonIdentifierPublisher, "Record Label"),
+            (.iTunesMetadataProducer, "Producer"),
+            (.iTunesMetadataExecProducer, "Producer"),
+            (.quickTimeMetadataProducer, "Producer"),
+            (.quickTimeUserDataProducer, "Producer"),
+            (.iTunesMetadataSoundEngineer, "Engineer")
+        ]
+
+        for (identifier, role) in mappings {
+            let items = AVMetadataItem.metadataItems(from: asset.metadata, filteredByIdentifier: identifier)
+            for item in items {
+                if let text = item.stringValue {
+                    appendCredit(role: role, value: text, to: &credits)
+                }
+            }
+        }
+        return credits
+    }
+
     // MARK: Explicit metadata detection
 
     private static func explicitFlag(
@@ -1721,6 +1767,20 @@ final class LibraryStore {
                 } else {
                     tags.genre = value
                 }
+            case "LABEL", "RECORDLABEL", "RECORD LABEL", "PUBLISHER", "ORGANIZATION":
+                appendCredit(role: "Record Label", value: value, to: &tags.credits)
+            case "STUDIO", "RECORDINGSTUDIO", "RECORDING STUDIO", "RECORDEDAT",
+                 "RECORDED AT", "RECORDEDIN", "RECORDED IN", "RECORDINGLOCATION",
+                 "RECORDING LOCATION":
+                appendCredit(role: "Recording Studio", value: value, to: &tags.credits)
+            case "PRODUCER", "PRODUCEDBY", "PRODUCED BY":
+                appendCredit(role: "Producer", value: value, to: &tags.credits)
+            case "ENGINEER", "RECORDINGENGINEER", "RECORDING ENGINEER":
+                appendCredit(role: "Engineer", value: value, to: &tags.credits)
+            case "MIXEDBY", "MIXED BY", "MIXENGINEER", "MIX ENGINEER":
+                appendCredit(role: "Mixed By", value: value, to: &tags.credits)
+            case "MASTEREDBY", "MASTERED BY", "MASTERINGENGINEER", "MASTERING ENGINEER":
+                appendCredit(role: "Mastered By", value: value, to: &tags.credits)
             case "TRACKNUMBER":
                 if tags.trackNumber == nil {
                     tags.trackNumber = Int(value.split(separator: "/").first ?? "")
