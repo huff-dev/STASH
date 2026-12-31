@@ -92,10 +92,11 @@ struct NowPlayingView: View {
             }
 
             GeometryReader { proxy in
+                let playingArtScale: CGFloat = 1.04
+                let contentWidth = max(proxy.size.width - 48, 1)
                 let classicArtSize = min(
-                    proxy.size.width - 48,
-                    330,
-                    proxy.size.height * 0.38
+                    contentWidth / playingArtScale,
+                    proxy.size.height * 0.40
                 )
 
                 VStack(spacing: 0) {
@@ -118,7 +119,7 @@ struct NowPlayingView: View {
                                 size: classicArtSize,
                                 cornerRadius: 22
                             )
-                            .scaleEffect(player.isPlaying ? 1.04 : 1.0, anchor: .center)
+                            .scaleEffect(player.isPlaying ? playingArtScale : 1.0, anchor: .center)
                             .animation(.easeInOut(duration: 0.65), value: player.isPlaying)
                             .id(song.id)
                             .padding(.bottom, 20)
