@@ -91,8 +91,17 @@ enum WebDAVHandler {
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
             return .text(404, "Not Found")
         }
-        guard !isDir.boolValue else {
-            return .text(405, "Method Not Allowed")
+        if isDir.boolValue {
+            let html = WebDAVBrowserUI.directoryPage(directoryURL: url, root: root)
+            let data = Data(html.utf8)
+            let headers = [
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store"
+            ]
+            if request.method == "HEAD" {
+                return WebDAVResponse(status: 200, headers: headers, body: .empty(Int64(data.count)))
+            }
+            return WebDAVResponse(status: 200, headers: headers, body: .data(data))
         }
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
             return .text(404, "Not Found")

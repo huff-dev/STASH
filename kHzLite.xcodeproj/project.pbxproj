@@ -26,6 +26,7 @@
 		73909C93B8668763A17220DF /* MotionParallaxController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */; };
 		11DECE651BD3CEDEEF2916D5 /* PlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */; };
 		FF1CA5C2D729590B81315593 /* SelfSignedCertificate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */; };
+		20955DA762B37E4FB0685D58 /* WebDAVBrowserUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */; };
 		148C64D573EF1A2CAEB10709 /* WebDAVHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED6E7CC17EB5FD1D973486C /* WebDAVHandler.swift */; };
 		CEED9DB18124E3B3CF49F06B /* WebDAVHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3415605324FBC9E5FB97FFF2 /* WebDAVHTTP.swift */; };
 		7CF6E68B54B584E0F2E45427 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C56AD39B1F74F7DC3F40F555 /* Theme.swift */; };
@@ -69,6 +70,7 @@
 		7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionParallaxController.swift; sourceTree = "<group>"; };
 		F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
 		306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfSignedCertificate.swift; sourceTree = "<group>"; };
+		F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVBrowserUI.swift; sourceTree = "<group>"; };
 		4ED6E7CC17EB5FD1D973486C /* WebDAVHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVHandler.swift; sourceTree = "<group>"; };
 		3415605324FBC9E5FB97FFF2 /* WebDAVHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVHTTP.swift; sourceTree = "<group>"; };
 		C56AD39B1F74F7DC3F40F555 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 				7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */,
 				F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */,
 				306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */,
+				F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */,
 				4ED6E7CC17EB5FD1D973486C /* WebDAVHandler.swift */,
 				3415605324FBC9E5FB97FFF2 /* WebDAVHTTP.swift */,
 			);
@@ -403,6 +406,7 @@
 				73909C93B8668763A17220DF /* MotionParallaxController.swift in Sources */,
 				11DECE651BD3CEDEEF2916D5 /* PlayerEngine.swift in Sources */,
 				FF1CA5C2D729590B81315593 /* SelfSignedCertificate.swift in Sources */,
+				20955DA762B37E4FB0685D58 /* WebDAVBrowserUI.swift in Sources */,
 				148C64D573EF1A2CAEB10709 /* WebDAVHandler.swift in Sources */,
 				CEED9DB18124E3B3CF49F06B /* WebDAVHTTP.swift in Sources */,
 				7CF6E68B54B584E0F2E45427 /* Theme.swift in Sources */,

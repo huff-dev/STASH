@@ -34,6 +34,7 @@ struct TransferRecord: Codable, Identifiable, Equatable {
 final class LocalWebDAVServer {
     static let shared = LocalWebDAVServer()
     static let port: UInt16 = 8443
+    static let logoPNGData: Data? = UIImage(named: "Logo")?.pngData()
 
     private(set) var isEnabled: Bool
     private(set) var isRunning = false
@@ -68,6 +69,7 @@ final class LocalWebDAVServer {
     }
 
     private init() {
+        _ = Self.logoPNGData
         let defaults = UserDefaults.standard
         self.isEnabled = defaults.bool(forKey: Self.enabledKey)
 
