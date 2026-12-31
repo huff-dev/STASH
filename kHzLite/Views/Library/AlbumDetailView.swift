@@ -244,8 +244,8 @@ struct AlbumDetailView: View {
                 localArtworkURL: album.artworkFileURL,
                 animatedArtworkURL: library.albumAnimatedArtworkURL(for: album.id),
                 animationRevision: library.albumAnimationRevision,
-                size: 236,
-                cornerRadius: 18
+                size: 300,
+                cornerRadius: 20
             )
             .overlay(alignment: .topTrailing) {
                 if album.source == .appleMusic {

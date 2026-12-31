@@ -93,9 +93,9 @@ struct NowPlayingView: View {
 
             GeometryReader { proxy in
                 let classicArtSize = min(
-                    proxy.size.width - 64,
-                    286,
-                    proxy.size.height * 0.34
+                    proxy.size.width - 48,
+                    330,
+                    proxy.size.height * 0.38
                 )
 
                 VStack(spacing: 0) {

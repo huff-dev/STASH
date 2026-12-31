@@ -225,8 +225,8 @@ struct PlaylistDetailView: View {
                 item: playlist.artworkItem,
                 localID: playlist.id,
                 localArtworkURL: playlist.artworkFileURL,
-                size: 236,
-                cornerRadius: 18
+                size: 300,
+                cornerRadius: 20
             )
             .overlay(alignment: .topTrailing) {
                 if playlist.isCustom {
