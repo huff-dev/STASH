@@ -233,6 +233,9 @@ enum WebDAVHandler {
         guard !destination.isRoot else { return .text(403, "Forbidden destination") }
         let source = request.resolved.url
         let destinationURL = destination.url
+        if source.standardizedFileURL.path == destinationURL.standardizedFileURL.path {
+            return .text(403, "Source and destination are identical")
+        }
         let fm = FileManager.default
         guard fm.fileExists(atPath: source.path) else { return .text(404, "Not Found") }
 

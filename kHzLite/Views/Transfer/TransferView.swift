@@ -65,6 +65,9 @@ struct TransferView: View {
                 server.activateIfNeeded()
             }
         }
+        .onChange(of: server.isRunning) { _, _ in
+            refreshNetworkInfo()
+        }
     }
 
     private var deviceCard: some View {

@@ -37,9 +37,7 @@ enum SelfSignedCertificate {
         }
         addCertificateToKeychain(certificate)
         KeychainStore.setData(der, service: service, account: certAccount)
-        var identity: SecIdentity?
-        let status = SecIdentityCreateWithCertificate(nil, certificate, &identity)
-        guard status == errSecSuccess, let identity else {
+        guard let identity = findIdentity(matching: der, certificate: certificate) else {
             throw CertificateError.identityCreationFailed
         }
         return ServerIdentity(identity: identity, fingerprint: fingerprint(for: der))
@@ -50,9 +48,30 @@ enum SelfSignedCertificate {
             return nil
         }
         addCertificateToKeychain(certificate)
-        var identity: SecIdentity?
-        let status = SecIdentityCreateWithCertificate(nil, certificate, &identity)
-        return status == errSecSuccess ? identity : nil
+        return findIdentity(matching: certificateData, certificate: certificate)
+    }
+
+    private static func findIdentity(matching certificateData: Data, certificate: SecCertificate) -> SecIdentity? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassIdentity,
+            kSecReturnRef as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else {
+            return nil
+        }
+        if let identities = result as? [SecIdentity] {
+            for identity in identities {
+                var candidateCertificate: SecCertificate?
+                if SecIdentityCopyCertificate(identity, &candidateCertificate) == errSecSuccess,
+                   let candidateCertificate,
+                   (SecCertificateCopyData(candidateCertificate) as Data) == certificateData {
+                    return identity
+                }
+            }
+        }
+        return nil
     }
 
     private static func addCertificateToKeychain(_ certificate: SecCertificate) {
@@ -87,8 +106,7 @@ enum SelfSignedCertificate {
     private static func createPrivateKey() throws -> SecKey {
         let privateAttributes: [String: Any] = [
             kSecAttrIsPermanent as String: true,
-            kSecAttrApplicationTag as String: keyTag,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            kSecAttrApplicationTag as String: keyTag
         ]
         let attributes: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
