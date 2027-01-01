@@ -365,6 +365,7 @@ private struct SourcesDropdown: View {
     let onOpenJellyfin: () -> Void
     @AppStorage("stash.navidromeSourceEnabled.v1") private var navidromeEnabled = false
     @AppStorage("stash.jellyfinSourceEnabled.v1") private var jellyfinEnabled = false
+    @State private var connectionMonitor = SourceConnectionMonitor.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -460,7 +461,7 @@ private struct SourcesDropdown: View {
                                 .font(Theme.font(16, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text(navidromeEnabled ? "Connected" : "Unconnected")
+                            Text(connectionMonitor.navidromeStatus.title)
                                 .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
@@ -503,7 +504,7 @@ private struct SourcesDropdown: View {
                                 .font(Theme.font(16, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text(jellyfinEnabled ? "Connected" : "Unconnected")
+                            Text(connectionMonitor.jellyfinStatus.title)
                                 .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
@@ -527,6 +528,9 @@ private struct SourcesDropdown: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
+        .onAppear {
+            connectionMonitor.refresh()
+        }
     }
 }
 
@@ -585,7 +589,7 @@ private struct LibraryCategoryRow: View {
     }
 }
 
-private enum NavidromeSettingsStore {
+enum NavidromeSettingsStore {
     private static let service = "com.khzlite.stash.navidrome"
     private static let serverAccount = "serverURL"
     private static let usernameAccount = "username"
@@ -720,6 +724,7 @@ private struct NavidromeSettingsSheet: View {
                             username: trimmedUsername,
                             password: password
                         )
+                        SourceConnectionMonitor.shared.refreshNavidrome()
                         dismiss()
                     }
                     .disabled(!canSave)
@@ -732,7 +737,7 @@ private struct NavidromeSettingsSheet: View {
     }
 }
 
-private enum JellyfinSettingsStore {
+enum JellyfinSettingsStore {
     private static let service = "com.khzlite.stash.jellyfin"
     private static let serverAccount = "serverURL"
     private static let usernameAccount = "username"
@@ -867,6 +872,7 @@ private struct JellyfinSettingsSheet: View {
                             username: trimmedUsername,
                             password: password
                         )
+                        SourceConnectionMonitor.shared.refreshJellyfin()
                         dismiss()
                     }
                     .disabled(!canSave)

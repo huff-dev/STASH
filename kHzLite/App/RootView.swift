@@ -33,6 +33,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 library.handleBecomingActive()
+                SourceConnectionMonitor.shared.refresh()
             }
             // Playback deliberately continues while the app is in the background
             // (switching to another app); it only stops when the app exits.
