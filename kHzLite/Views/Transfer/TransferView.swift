@@ -8,6 +8,7 @@ struct TransferView: View {
     @State private var password = ""
     @State private var savedConfirmation = false
     @State private var ipAddress: String?
+    @State private var showsCompactTitle = false
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LibraryStore.self) private var library
@@ -22,23 +23,35 @@ struct TransferView: View {
             Theme.background.ignoresSafeArea()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 0) {
                     ScreenTitle(text: "Transfer")
+                        .collapsingLargeTitle(showsCompactTitle)
 
-                    serverCard
-                    recentTransfersCard
+                    serverSection
 
-                    Text("Open the server address in a web browser on your laptop to browse, upload, rename, or delete files. You can also connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
-                        .font(Theme.font(13, weight: .regular))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Theme.horizontalPadding)
-                        .padding(.top, 2)
+                    recentTransfersSection
+                        .padding(.top, 28)
+
+                    instructionsFooter
+                        .padding(.top, 24)
                 }
                 .padding(.bottom, 28)
             }
             .scrollIndicators(.hidden)
             .floatingBarInset()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                ScreenTopBar(title: "Transfer", showsCompactTitle: showsCompactTitle)
+                    .frame(maxWidth: .infinity)
+                    .collapsedHeaderBackground(showsCompactTitle)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                let collapsed = offset > 44
+                if collapsed != showsCompactTitle {
+                    showsCompactTitle = collapsed
+                }
+            }
         }
         .onAppear {
             refreshNetworkInfo()
@@ -56,180 +69,168 @@ struct TransferView: View {
         }
     }
 
-    private var serverCard: some View {
+    private var serverSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: "server.rack")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 40, height: 40)
-                    .background {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.primary.opacity(0.08))
-                    }
+            SectionHeader(title: "Local Server")
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Local Server")
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Text(server.statusMessage)
                         .font(Theme.font(17, weight: .semibold))
                         .foregroundStyle(.primary)
-                    Text(server.statusMessage)
-                        .font(Theme.font(13, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
+
+                    Spacer(minLength: 8)
+
+                    Toggle(
+                        "Local Server",
+                        isOn: Binding(
+                            get: { server.isEnabled },
+                            set: { server.setEnabled($0) }
+                        )
+                    )
+                    .labelsHidden()
                 }
 
-                Spacer(minLength: 8)
-
-                Toggle(
-                    "Local Server",
-                    isOn: Binding(
-                        get: { server.isEnabled },
-                        set: { server.setEnabled($0) }
-                    )
-                )
-                .labelsHidden()
-                .tint(Color(hex: "58D477"))
-            }
-
-            if let errorMessage = server.errorMessage, !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .font(Theme.font(13, weight: .medium))
-                    .foregroundStyle(Color.red.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Divider().overlay(Theme.separator)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Server Address")
-                    .font(Theme.font(12, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .textCase(.uppercase)
-                    .tracking(0.4)
-
-                if let serverURL {
-                    HStack(spacing: 10) {
-                        Text(serverURL)
-                            .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        Spacer(minLength: 0)
-                        Button {
-                            UIPasteboard.general.string = serverURL
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Theme.accent)
-                                .frame(width: 34, height: 34)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(TapOnlyButtonStyle())
-                        .accessibilityLabel("Copy server address")
-                    }
-                } else {
-                    Text("Connect this device and your computer to the same Wi-Fi network to see the server address.")
-                        .font(Theme.font(14, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
+                if let errorMessage = server.errorMessage, !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .font(Theme.font(13, weight: .medium))
+                        .foregroundStyle(Color.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }
 
-            Divider().overlay(Theme.separator)
+                Divider().overlay(Theme.separator)
 
-            Text("Server Credentials")
-                .font(Theme.font(17, weight: .semibold))
-                .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Server Address")
+                        .font(Theme.font(13, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Username")
-                    .font(Theme.font(12, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                TextField("Username", text: $username)
-                    .font(Theme.font(15, weight: .regular))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .frame(height: 42)
-                    .background {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.primary.opacity(0.07))
+                    if let serverURL {
+                        HStack(spacing: 10) {
+                            Text(serverURL)
+                                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Spacer(minLength: 0)
+                            Button {
+                                UIPasteboard.general.string = serverURL
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .frame(width: 34, height: 34)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(TapOnlyButtonStyle())
+                            .accessibilityLabel("Copy server address")
+                        }
+                    } else {
+                        Text("Connect this device and your computer to the same Wi-Fi network to see the server address.")
+                            .font(Theme.font(14, weight: .regular))
+                            .foregroundStyle(Theme.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-            }
+                }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Password")
-                    .font(Theme.font(12, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                TextField("Password", text: $password)
-                    .font(Theme.font(15, weight: .regular))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .frame(height: 42)
-                    .background {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.primary.opacity(0.07))
+                Divider().overlay(Theme.separator)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Server Credentials")
+                        .font(Theme.font(17, weight: .semibold))
+                        .foregroundStyle(.primary)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Username")
+                            .font(Theme.font(13, weight: .medium))
+                            .foregroundStyle(Theme.secondaryText)
+                        TextField("Username", text: $username)
+                            .font(Theme.font(16, weight: .regular))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.vertical, 8)
+                            .overlay(alignment: .bottom) {
+                                Divider().overlay(Theme.separator)
+                            }
                     }
-            }
 
-            HStack(spacing: 12) {
-                Button {
-                    if server.updateCredentials(username: username, password: password) {
-                        savedConfirmation = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                            savedConfirmation = false
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Password")
+                            .font(Theme.font(13, weight: .medium))
+                            .foregroundStyle(Theme.secondaryText)
+                        TextField("Password", text: $password)
+                            .font(Theme.font(16, weight: .regular))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.vertical, 8)
+                            .overlay(alignment: .bottom) {
+                                Divider().overlay(Theme.separator)
+                            }
+                    }
+
+                    HStack(spacing: 12) {
+                        Button {
+                            if server.updateCredentials(username: username, password: password) {
+                                savedConfirmation = true
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                    savedConfirmation = false
+                                }
+                            }
+                        } label: {
+                            Text("Save Credentials")
+                                .font(Theme.font(15, weight: .semibold))
+                                .padding(.horizontal, 18)
+                                .frame(height: 40)
+                        }
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.capsule)
+
+                        if savedConfirmation {
+                            Text("Saved")
+                                .font(Theme.font(14, weight: .medium))
+                                .foregroundStyle(Theme.accent)
+                                .transition(.opacity)
                         }
                     }
-                } label: {
-                    Text("Save Credentials")
-                        .font(Theme.font(15, weight: .semibold))
-                        .padding(.horizontal, 18)
-                        .frame(height: 40)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-
-                if savedConfirmation {
-                    Text("Saved")
-                        .font(Theme.font(14, weight: .medium))
-                        .foregroundStyle(Color(hex: "58D477"))
-                        .transition(.opacity)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.horizontalPadding)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .contentCard()
-        .padding(.horizontal, Theme.horizontalPadding)
     }
 
-    private var recentTransfersCard: some View {
+    private var recentTransfersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Recent Transfers")
-                .font(Theme.font(17, weight: .semibold))
-                .foregroundStyle(.primary)
+            SectionHeader(title: "Recent Transfers")
 
             if server.transfers.isEmpty {
                 Text("Files uploaded to your Stash folder will appear here.")
                     .font(Theme.font(14, weight: .regular))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Theme.horizontalPadding)
             } else {
                 VStack(spacing: 0) {
                     ForEach(server.transfers) { transfer in
                         transferRow(transfer)
+                            .padding(.horizontal, Theme.horizontalPadding)
                         if transfer.id != server.transfers.last?.id {
                             Divider()
                                 .overlay(Theme.separator)
+                                .padding(.leading, Theme.horizontalPadding + 54)
                         }
                     }
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .contentCard()
-        .padding(.horizontal, Theme.horizontalPadding)
+    }
+
+    private var instructionsFooter: some View {
+        Text("Open the server address in a web browser on your laptop to upload songs or folders. You can also connect from Finder with Go → Connect to Server (⌘K), Windows Explorer’s Map Network Drive, or any WebDAV client. The server is available while Stash is open on the same Wi-Fi network.")
+            .font(Theme.font(13, weight: .regular))
+            .foregroundStyle(Theme.tertiaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.horizontalPadding)
     }
 
     private func transferRow(_ transfer: TransferRecord) -> some View {
@@ -239,7 +240,7 @@ struct TransferView: View {
         let tint: Color
         switch transfer.state {
         case .uploading: tint = Theme.accent
-        case .completed: tint = Color(hex: "58D477")
+        case .completed: tint = Theme.accent
         case .failed: tint = Color.red
         case .cancelled: tint = Theme.secondaryText
         }
@@ -256,14 +257,10 @@ struct TransferView: View {
                 )
                 .frame(width: 42, height: 42)
             } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(tint.opacity(0.12))
-                    Image(systemName: isAudio ? "music.note" : "doc")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(tint)
-                }
-                .frame(width: 42, height: 42)
+                Image(systemName: isAudio ? "music.note" : "doc")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 42, height: 42)
             }
 
             VStack(alignment: .leading, spacing: 5) {
