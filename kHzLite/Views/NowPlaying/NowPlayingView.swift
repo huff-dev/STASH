@@ -257,13 +257,20 @@ struct NowPlayingView: View {
             Button {
                 player.togglePlayPause()
             } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 46, weight: .bold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 64, height: 52)
-                    .contentShape(Rectangle())
-                    .animation(.bouncy(duration: 0.32, extraBounce: 0.12), value: player.isPlaying)
+                ZStack {
+                    Image(systemName: "pause.fill")
+                        .opacity(player.isPlaying ? 1 : 0)
+                        .scaleEffect(player.isPlaying ? 1 : 0.82)
+
+                    Image(systemName: "play.fill")
+                        .opacity(player.isPlaying ? 0 : 1)
+                        .scaleEffect(player.isPlaying ? 0.82 : 1)
+                }
+                .font(.system(size: 46, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 52)
+                .contentShape(Rectangle())
+                .animation(.easeInOut(duration: 0.16), value: player.isPlaying)
             }
             .buttonStyle(TapOnlyButtonStyle())
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
@@ -344,13 +351,6 @@ struct NowPlayingView: View {
 
             AirPlayRoutePicker()
                 .frame(width: 48, height: 48)
-                .opacity(0.02)
-                .overlay {
-                    Image(systemName: "airplayaudio")
-                        .font(.system(size: 23, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .allowsHitTesting(false)
-                }
                 .accessibilityLabel("AirPlay")
 
             Spacer(minLength: 0)

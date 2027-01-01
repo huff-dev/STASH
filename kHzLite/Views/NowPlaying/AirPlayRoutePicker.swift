@@ -10,11 +10,13 @@ struct AirPlayRoutePicker: UIViewRepresentable {
         picker.tintColor = .white
         picker.activeTintColor = UIColor(Theme.accent)
         picker.prioritizesVideoDevices = false
+        picker.isUserInteractionEnabled = true
         return picker
     }
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
         uiView.tintColor = .white
         uiView.activeTintColor = UIColor(Theme.accent)
+        uiView.isUserInteractionEnabled = true
     }
 }
