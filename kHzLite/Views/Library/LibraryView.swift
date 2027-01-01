@@ -497,9 +497,21 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Navidrome server settings")
 
-                Toggle("Navidrome", isOn: navidromeEnabled)
-                    .labelsHidden()
-                    .tint(Color(hex: "58D477"))
+                HStack(spacing: 8) {
+                    Button(action: onOpenNavidrome) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.secondaryText)
+                            .frame(width: 26, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TapOnlyButtonStyle())
+                    .accessibilityLabel("Configure Navidrome")
+
+                    Toggle("Navidrome", isOn: navidromeEnabled)
+                        .labelsHidden()
+                        .tint(Color(hex: "58D477"))
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
@@ -540,9 +552,21 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Jellyfin server settings")
 
-                Toggle("Jellyfin", isOn: jellyfinEnabled)
-                    .labelsHidden()
-                    .tint(Color(hex: "58D477"))
+                HStack(spacing: 8) {
+                    Button(action: onOpenJellyfin) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.secondaryText)
+                            .frame(width: 26, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TapOnlyButtonStyle())
+                    .accessibilityLabel("Configure Jellyfin")
+
+                    Toggle("Jellyfin", isOn: jellyfinEnabled)
+                        .labelsHidden()
+                        .tint(Color(hex: "58D477"))
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
