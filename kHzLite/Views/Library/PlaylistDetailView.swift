@@ -219,12 +219,44 @@ struct PlaylistDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 
+    private func remoteSource(for playlist: Playlist) -> SongSource? {
+        guard let first = playlist.songs.first?.source, first.isRemoteServer else { return nil }
+        return playlist.songs.allSatisfy { $0.source == first } ? first : nil
+    }
+
     private func footer(_ playlist: Playlist) -> some View {
         Group {
-            if playlist.isCustom {
+            if let serverSource = remoteSource(for: playlist) {
+                switch serverSource {
+                case .navidrome:
+                    FooterInfoRow(
+                        title: "From your Navidrome server",
+                        message: "This playlist streams songs from your Navidrome library."
+                    ) {
+                        Image("NavidromeOutlineIcon")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                case .jellyfin:
+                    FooterInfoRow(
+                        title: "From your Jellyfin server",
+                        message: "This playlist streams songs from your Jellyfin library."
+                    ) {
+                        Image("JellyfinIcon")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                default:
+                    EmptyView()
+                }
+            } else if playlist.isCustom {
                 FooterInfoRow(
                     title: "Stash playlist",
-                    message: "You can mix Apple Music songs and songs from your Stash folder in this playlist."
+                    message: "You can mix Apple Music, Stash folder, and server songs in this playlist."
                 ) {
                     Image("StashOutlineIcon")
                         .renderingMode(.template)

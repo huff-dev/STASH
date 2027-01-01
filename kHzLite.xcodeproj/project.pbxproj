@@ -25,6 +25,7 @@
 		43414A9B2995CF461C9EB3EB /* LocalWebDAVServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E56DDFE16560768D12E773 /* LocalWebDAVServer.swift */; };
 		73909C93B8668763A17220DF /* MotionParallaxController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */; };
 		11DECE651BD3CEDEEF2916D5 /* PlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */; };
+		7B0FAB7871A8BAD6CC6AE56A /* RemoteMusicService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4A2F19EFF39A7E0D92D4E83 /* RemoteMusicService.swift */; };
 		FF1CA5C2D729590B81315593 /* SelfSignedCertificate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */; };
 		9BD4C330ACC82137ADEC9644 /* SourceConnectionMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0FE0A36C54EA9557EC4B30 /* SourceConnectionMonitor.swift */; };
 		20955DA762B37E4FB0685D58 /* WebDAVBrowserUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */; };
@@ -70,6 +71,7 @@
 		44E56DDFE16560768D12E773 /* LocalWebDAVServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalWebDAVServer.swift; sourceTree = "<group>"; };
 		7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionParallaxController.swift; sourceTree = "<group>"; };
 		F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
+		B4A2F19EFF39A7E0D92D4E83 /* RemoteMusicService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteMusicService.swift; sourceTree = "<group>"; };
 		306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfSignedCertificate.swift; sourceTree = "<group>"; };
 		1E0FE0A36C54EA9557EC4B30 /* SourceConnectionMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceConnectionMonitor.swift; sourceTree = "<group>"; };
 		F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVBrowserUI.swift; sourceTree = "<group>"; };
@@ -233,6 +235,7 @@
 				44E56DDFE16560768D12E773 /* LocalWebDAVServer.swift */,
 				7B4753B3B2939D650889B1D0 /* MotionParallaxController.swift */,
 				F748A12D1044D8C1DBB9E531 /* PlayerEngine.swift */,
+				B4A2F19EFF39A7E0D92D4E83 /* RemoteMusicService.swift */,
 				306D82173897C3423EFB7EB0 /* SelfSignedCertificate.swift */,
 				1E0FE0A36C54EA9557EC4B30 /* SourceConnectionMonitor.swift */,
 				F35C2A776C8B1555B9367B3B /* WebDAVBrowserUI.swift */,
@@ -408,6 +411,7 @@
 				43414A9B2995CF461C9EB3EB /* LocalWebDAVServer.swift in Sources */,
 				73909C93B8668763A17220DF /* MotionParallaxController.swift in Sources */,
 				11DECE651BD3CEDEEF2916D5 /* PlayerEngine.swift in Sources */,
+				7B0FAB7871A8BAD6CC6AE56A /* RemoteMusicService.swift in Sources */,
 				FF1CA5C2D729590B81315593 /* SelfSignedCertificate.swift in Sources */,
 				9BD4C330ACC82137ADEC9644 /* SourceConnectionMonitor.swift in Sources */,
 				20955DA762B37E4FB0685D58 /* WebDAVBrowserUI.swift in Sources */,

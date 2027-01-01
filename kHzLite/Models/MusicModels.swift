@@ -26,6 +26,25 @@ func syntheticMediaID(_ text: String) -> UInt64 {
 enum SongSource: String, Hashable {
     case appleMusic
     case folder
+    case navidrome
+    case jellyfin
+
+    var isRemoteServer: Bool {
+        self == .navidrome || self == .jellyfin
+    }
+
+    var usesAVPlayer: Bool {
+        self != .appleMusic
+    }
+
+    var displayName: String {
+        switch self {
+        case .appleMusic: return "Apple Music"
+        case .folder: return "Stash"
+        case .navidrome: return "Navidrome"
+        case .jellyfin: return "Jellyfin"
+        }
+    }
 }
 
 /// Embedded production credit such as record label or recording studio.
@@ -64,6 +83,7 @@ struct Song: Identifiable, Hashable {
     let credits: [AudioCredit]
 
     var isAppleMusic: Bool { source == .appleMusic }
+    var usesAVPlayer: Bool { source.usesAVPlayer }
 
     init(mediaItem: MPMediaItem) {
         let resolvedTitle = displayString(mediaItem.title, fallback: "Unknown Song")
@@ -156,6 +176,53 @@ struct Song: Identifiable, Hashable {
         self.playCount = 0
         self.year = year
         self.credits = credits
+    }
+
+    init(
+        remoteSource: SongSource,
+        remoteSongID: String,
+        remoteAlbumID: String,
+        title: String?,
+        artistName: String?,
+        albumTitle: String?,
+        duration: TimeInterval,
+        trackNumber: Int = 0,
+        discNumber: Int = 0,
+        genre: String? = nil,
+        year: Int? = nil,
+        isExplicit: Bool = false,
+        dateAdded: Date = Date(),
+        streamURL: URL?,
+        artworkURL: URL?
+    ) {
+        let resolvedTitle = displayString(title, fallback: "Unknown Song")
+        let resolvedArtist = displayString(artistName, fallback: "Unknown Artist")
+        let resolvedAlbumTitle = displayString(albumTitle, fallback: "Unknown Album")
+
+        self.source = remoteSource
+        self.id = syntheticMediaID("\(remoteSource.rawValue)|\(remoteSongID)")
+        self.mediaItem = nil
+        self.fileURL = streamURL
+        self.localArtworkData = nil
+        self.localArtworkFileURL = artworkURL
+        self.localLyrics = nil
+        self.title = resolvedTitle
+        self.artistName = resolvedArtist
+        self.albumArtistName = resolvedArtist
+        self.albumTitle = resolvedAlbumTitle
+        self.albumID = syntheticMediaID("\(remoteSource.rawValue)-album|\(remoteAlbumID)")
+        self.artistID = syntheticMediaID("artist|\(resolvedArtist.lowercased())")
+        self.trackNumber = trackNumber
+        self.discNumber = discNumber
+        self.duration = max(duration, 0)
+        self.isLossless = false
+        self.losslessQuality = nil
+        self.isExplicit = isExplicit
+        self.genre = displayString(genre, fallback: "Music")
+        self.dateAdded = dateAdded
+        self.playCount = 0
+        self.year = year
+        self.credits = []
     }
 
     static func == (lhs: Song, rhs: Song) -> Bool { lhs.id == rhs.id }

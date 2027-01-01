@@ -91,7 +91,7 @@ final class PlayerEngine {
     /// High-frequency playback clock for lyric timing, driven by AVPlayer's
     /// periodic time observer and explicit seek targets.
     func refreshPlaybackClock() {
-        guard isCustomQueueActive, currentSong?.source == .folder else { return }
+        guard isCustomQueueActive, currentSong?.usesAVPlayer == true else { return }
         let actual = localPlayer.currentItem?.currentTime().seconds ?? .nan
         let resolved = resolveLocalLyricTime(actual)
         if abs(resolved - lyricElapsed) > 0.001 {
@@ -103,7 +103,7 @@ final class PlayerEngine {
     }
 
     private func handleLocalPeriodicTime(_ seconds: TimeInterval) {
-        guard isCustomQueueActive, currentSong?.source == .folder else { return }
+        guard isCustomQueueActive, currentSong?.usesAVPlayer == true else { return }
         let actual: TimeInterval
         if let itemSeconds = localPlayer.currentItem?.currentTime().seconds, itemSeconds.isFinite {
             actual = itemSeconds
@@ -250,7 +250,7 @@ final class PlayerEngine {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            guard let self, self.isCustomQueueActive, self.currentSong?.source == .folder,
+            guard let self, self.isCustomQueueActive, self.currentSong?.usesAVPlayer == true,
                   let item = notification.object as? AVPlayerItem,
                   item === self.localPlayer.currentItem else { return }
             self.handleTrackFinished()
@@ -311,7 +311,7 @@ final class PlayerEngine {
         }
 
         originalQueue = source
-        if isShuffled, source.contains(where: { $0.source == .folder }) {
+        if isShuffled, source.contains(where: { $0.usesAVPlayer }) {
             let current = source[index]
             let rest = source.filter { $0.id != current.id }.shuffled()
             queue = [current] + rest
@@ -332,7 +332,7 @@ final class PlayerEngine {
             isShuffled = true
             persistPlaybackModes()
         }
-        if isShuffled, songs.contains(where: { $0.source == .folder }) {
+        if isShuffled, songs.contains(where: { $0.usesAVPlayer }) {
             let shuffledSongs = songs.shuffled()
             queue = shuffledSongs
             startQueue(songs: shuffledSongs, startAt: 0, autoplay: true)
@@ -357,7 +357,7 @@ final class PlayerEngine {
         playbackIntentAt = Date()
         isPlaying = false
         if isCustomQueueActive {
-            if currentSong?.source == .folder {
+            if currentSong?.usesAVPlayer == true {
                 localPlayer.pause()
                 updateLocalNowPlayingPlaybackState()
             } else {
@@ -383,7 +383,7 @@ final class PlayerEngine {
         // continue asynchronously so the tap never waits on system audio setup.
         isPlaying = true
         if isCustomQueueActive {
-            if currentSong?.source == .folder {
+            if currentSong?.usesAVPlayer == true {
                 audioSessionQueue.async { [weak self] in
                     guard let self else { return }
                     self.activateAudioSession()
@@ -468,7 +468,7 @@ final class PlayerEngine {
         lyricElapsed = clamped
         seekSettleUntil = Date().addingTimeInterval(0.5)
         if isCustomQueueActive {
-            if currentSong?.source == .folder {
+            if currentSong?.usesAVPlayer == true {
                 seekLocalPlayer(to: clamped)
                 updateLocalNowPlayingPlaybackState()
             } else {
@@ -594,7 +594,7 @@ final class PlayerEngine {
             return
         }
 
-        if song.source == .folder {
+        if song.usesAVPlayer {
             promoteCurrentQueueToCustom()
             return
         }
@@ -619,7 +619,7 @@ final class PlayerEngine {
             return
         }
 
-        if song.source == .folder {
+        if song.usesAVPlayer {
             promoteCurrentQueueToCustom()
             return
         }
@@ -698,7 +698,7 @@ final class PlayerEngine {
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
         lyricElapsed = clampedPlaybackTime(startTime)
-        if songs.contains(where: { $0.source == .folder }) {
+        if songs.contains(where: { $0.usesAVPlayer }) {
             startCustomQueue(songs: songs, startAt: index, autoplay: autoplay, startTime: startTime)
             return
         }
@@ -826,7 +826,7 @@ final class PlayerEngine {
         localPlayer.pause()
         localPlayer.replaceCurrentItem(with: nil)
 
-        if song.source == .folder {
+        if song.usesAVPlayer {
             startLocalSong(song, resumePosition: resumePosition, autoplay: autoplay, token: token)
         } else {
             startCustomAppleSong(song, resumePosition: resumePosition, autoplay: autoplay, token: token)
@@ -840,8 +840,16 @@ final class PlayerEngine {
         token: Int
     ) {
         removeLocalRemoteCommands()
-        guard let url = song.fileURL, FileManager.default.fileExists(atPath: url.path) else {
-            errorMessage = "Couldn’t find this file in your Stash folder."
+        if song.source == .folder {
+            guard let url = song.fileURL, FileManager.default.fileExists(atPath: url.path) else {
+                errorMessage = "Couldn't find this file in your Stash folder."
+                isPlaying = false
+                playbackIntent = nil
+                return
+            }
+        }
+        guard let url = song.fileURL else {
+            errorMessage = "Couldn't load this song."
             isPlaying = false
             playbackIntent = nil
             return
@@ -1017,7 +1025,7 @@ final class PlayerEngine {
     }
 
     private func updateLocalNowPlayingPlaybackState() {
-        guard isCustomQueueActive, currentSong?.source == .folder else { return }
+        guard isCustomQueueActive, currentSong?.usesAVPlayer == true else { return }
         var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
@@ -1093,6 +1101,10 @@ final class PlayerEngine {
                 sourceUnavailable = !library.isAppleMusicSourceEnabled || library.accessState != .authorized
             case .folder:
                 sourceUnavailable = !library.isFolderSourceEnabled
+            case .navidrome:
+                sourceUnavailable = !library.isNavidromeSourceEnabled
+            case .jellyfin:
+                sourceUnavailable = !library.isJellyfinSourceEnabled
             }
             if sourceUnavailable { return }
 
@@ -1114,13 +1126,17 @@ final class PlayerEngine {
                 didAttemptRestore = true
                 return
             }
+        } else if song.source.isRemoteServer, song.fileURL == nil {
+            clearPersistedPlaybackState()
+            didAttemptRestore = true
+            return
         }
 
         let upperBound = max(song.duration - 0.25, 0)
         let restoredPosition = min(max(0, saved.position), upperBound)
         didAttemptRestore = true
 
-        if song.source == .folder {
+        if song.usesAVPlayer {
             startCustomQueue(songs: [song], startAt: 0, autoplay: false, startTime: restoredPosition)
         } else {
             startQueue(songs: [song], startAt: 0, autoplay: false, startTime: restoredPosition)
@@ -1157,7 +1173,7 @@ final class PlayerEngine {
         guard currentSong != nil else { return }
 
         if isCustomQueueActive {
-            if currentSong?.source == .folder {
+            if currentSong?.usesAVPlayer == true {
                 if Date() >= seekSettleUntil {
                     let actual = localPlayer.currentItem?.currentTime().seconds ?? .nan
                     let resolved = resolveLocalLyricTime(actual)

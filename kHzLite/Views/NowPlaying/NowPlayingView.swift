@@ -121,7 +121,7 @@ struct NowPlayingView: View {
             // not the entire Now Playing hierarchy. Keyed by song so a newly selected
             // track starts fresh instead of animating from the previous track's fill.
             NowPlayingProgressSection(
-                showsAppleMusicBadge: song.isAppleMusic,
+                source: song.source,
                 isLossless: song.isLossless,
                 losslessQuality: song.losslessQuality
             )
@@ -527,7 +527,7 @@ struct NowPlayingView: View {
 private struct NowPlayingProgressSection: View {
     @Environment(PlayerEngine.self) private var player
 
-    let showsAppleMusicBadge: Bool
+    let source: SongSource
     let isLossless: Bool
     let losslessQuality: String?
 
@@ -576,7 +576,7 @@ private struct NowPlayingProgressSection: View {
                 .font(Theme.font(14, weight: .medium).monospacedDigit())
                 .foregroundStyle(Color.white.opacity(0.62))
 
-                if showsAppleMusicBadge {
+                if source == .appleMusic {
                     AppleMusicBadge()
                 } else if isLossless {
                     HStack(spacing: 6) {
@@ -594,6 +594,8 @@ private struct NowPlayingProgressSection: View {
                                 .minimumScaleFactor(0.8)
                         }
                     }
+                } else if source.isRemoteServer {
+                    ServerSourceBadge(source: source)
                 }
             }
             .frame(height: 28)

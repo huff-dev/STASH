@@ -69,13 +69,8 @@ struct QueueView: View {
                 )
                     .frame(width: 52, height: 52)
                     .overlay(alignment: .topTrailing) {
-                        if song.isAppleMusic {
-                            AppleMusicSongBadge()
-                                .padding(4)
-                        } else {
-                            StashFolderSongBadge()
-                                .padding(4)
-                        }
+                        SourceSongBadge(source: song.source)
+                            .padding(4)
                     }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -145,13 +140,8 @@ struct QueueView: View {
             )
                 .frame(width: 48, height: 48)
                 .overlay(alignment: .topTrailing) {
-                    if song.isAppleMusic {
-                        AppleMusicSongBadge()
-                            .padding(4)
-                    } else {
-                        StashFolderSongBadge()
-                            .padding(4)
-                    }
+                    SourceSongBadge(source: song.source)
+                        .padding(4)
                 }
 
             VStack(alignment: .leading, spacing: 2) {

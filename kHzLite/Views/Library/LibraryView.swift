@@ -357,15 +357,28 @@ struct LibrarySourcesMenuOverlay: View {
 // MARK: - Music sources dropdown
 
 private struct SourcesDropdown: View {
+    @Environment(LibraryStore.self) private var library
     @Binding var appleMusicEnabled: Bool
     @Binding var folderEnabled: Bool
     let onOpenAppleMusic: () -> Void
     let onOpenStashFolder: () -> Void
     let onOpenNavidrome: () -> Void
     let onOpenJellyfin: () -> Void
-    @AppStorage("stash.navidromeSourceEnabled.v1") private var navidromeEnabled = false
-    @AppStorage("stash.jellyfinSourceEnabled.v1") private var jellyfinEnabled = false
     @State private var connectionMonitor = SourceConnectionMonitor.shared
+
+    private var navidromeEnabled: Binding<Bool> {
+        Binding(
+            get: { library.isNavidromeSourceEnabled },
+            set: { library.setNavidromeSourceEnabled($0) }
+        )
+    }
+
+    private var jellyfinEnabled: Binding<Bool> {
+        Binding(
+            get: { library.isJellyfinSourceEnabled },
+            set: { library.setJellyfinSourceEnabled($0) }
+        )
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -484,7 +497,7 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Navidrome server settings")
 
-                Toggle("Navidrome", isOn: $navidromeEnabled)
+                Toggle("Navidrome", isOn: navidromeEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
             }
@@ -527,7 +540,7 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Jellyfin server settings")
 
-                Toggle("Jellyfin", isOn: $jellyfinEnabled)
+                Toggle("Jellyfin", isOn: jellyfinEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
             }
@@ -622,6 +635,7 @@ enum NavidromeSettingsStore {
 
 private struct NavidromeSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(LibraryStore.self) private var library
     @State private var serverURL: String
     @State private var username: String
     @State private var password: String
@@ -735,6 +749,7 @@ private struct NavidromeSettingsSheet: View {
                             password: password
                         )
                         SourceConnectionMonitor.shared.refreshNavidrome()
+                        library.refreshNavidromeSource()
                         dismiss()
                     }
                     .disabled(!canSave)
@@ -770,6 +785,7 @@ enum JellyfinSettingsStore {
 
 private struct JellyfinSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(LibraryStore.self) private var library
     @State private var serverURL: String
     @State private var username: String
     @State private var password: String
@@ -883,6 +899,7 @@ private struct JellyfinSettingsSheet: View {
                             password: password
                         )
                         SourceConnectionMonitor.shared.refreshJellyfin()
+                        library.refreshJellyfinSource()
                         dismiss()
                     }
                     .disabled(!canSave)

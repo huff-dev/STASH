@@ -29,6 +29,8 @@ final class LibraryStore {
     private(set) var accessState: AccessState
     private(set) var isAppleMusicSourceEnabled: Bool
     private(set) var isFolderSourceEnabled: Bool
+    private(set) var isNavidromeSourceEnabled: Bool
+    private(set) var isJellyfinSourceEnabled: Bool
     private var appleMusicSongs: [Song] = []
     private var appleMusicAlbums: [Album] = []
     private var appleMusicPlaylists: [Playlist] = []
@@ -38,6 +40,16 @@ final class LibraryStore {
     private var folderAlbums: [Album] = []
     private var folderRecentlyAddedSongs: [Song] = []
     private var folderRecentlyAddedAlbums: [Album] = []
+    @ObservationIgnored private var navidromeSongs: [Song] = []
+    @ObservationIgnored private var navidromeAlbums: [Album] = []
+    @ObservationIgnored private var navidromeRecentlyAddedSongs: [Song] = []
+    @ObservationIgnored private var navidromeRecentlyAddedAlbums: [Album] = []
+    @ObservationIgnored private var jellyfinSongs: [Song] = []
+    @ObservationIgnored private var jellyfinAlbums: [Album] = []
+    @ObservationIgnored private var jellyfinRecentlyAddedSongs: [Song] = []
+    @ObservationIgnored private var jellyfinRecentlyAddedAlbums: [Album] = []
+    @ObservationIgnored private var navidromeFetchTask: Task<Void, Never>?
+    @ObservationIgnored private var jellyfinFetchTask: Task<Void, Never>?
     private(set) var songs: [Song] = []
     private(set) var albums: [Album] = []
     private(set) var artists: [Artist] = []
@@ -82,6 +94,8 @@ final class LibraryStore {
     private static let favoritesKey = "khzLite.favoriteSongs.v2"
     private static let appleMusicSourceKey = "stash.library.appleMusicSourceEnabled.v1"
     private static let folderSourceKey = "stash.library.folderSourceEnabled.v1"
+    private static let navidromeSourceKey = "stash.navidromeSourceEnabled.v1"
+    private static let jellyfinSourceKey = "stash.jellyfinSourceEnabled.v1"
     private static let customPlaylistsKey = "stash.customPlaylists.v1"
     private var libraryObserver: NSObjectProtocol?
     @ObservationIgnored private var reloadQueued = false
@@ -107,6 +121,8 @@ final class LibraryStore {
         } else {
             self.isFolderSourceEnabled = defaults.bool(forKey: Self.folderSourceKey)
         }
+        self.isNavidromeSourceEnabled = defaults.bool(forKey: Self.navidromeSourceKey)
+        self.isJellyfinSourceEnabled = defaults.bool(forKey: Self.jellyfinSourceKey)
         let storedFavorites = defaults.stringArray(forKey: Self.favoritesKey) ?? []
         self.favoriteSongIDs = Set(storedFavorites.compactMap { UInt64($0) })
         if accessState == .denied || accessState == .restricted {
@@ -249,6 +265,143 @@ final class LibraryStore {
         }
     }
 
+    func setNavidromeSourceEnabled(_ enabled: Bool) {
+        guard enabled != isNavidromeSourceEnabled else { return }
+        isNavidromeSourceEnabled = enabled
+        defaults.set(enabled, forKey: Self.navidromeSourceKey)
+        if enabled {
+            rebuildDerivedLibrary()
+            loadGeneration += 1
+            refreshNavidromeSource()
+        } else {
+            navidromeFetchTask?.cancel()
+            navidromeSongs = []
+            navidromeAlbums = []
+            navidromeRecentlyAddedSongs = []
+            navidromeRecentlyAddedAlbums = []
+            rebuildDerivedLibrary()
+            loadGeneration += 1
+        }
+    }
+
+    func setJellyfinSourceEnabled(_ enabled: Bool) {
+        guard enabled != isJellyfinSourceEnabled else { return }
+        isJellyfinSourceEnabled = enabled
+        defaults.set(enabled, forKey: Self.jellyfinSourceKey)
+        if enabled {
+            rebuildDerivedLibrary()
+            loadGeneration += 1
+            refreshJellyfinSource()
+        } else {
+            jellyfinFetchTask?.cancel()
+            jellyfinSongs = []
+            jellyfinAlbums = []
+            jellyfinRecentlyAddedSongs = []
+            jellyfinRecentlyAddedAlbums = []
+            rebuildDerivedLibrary()
+            loadGeneration += 1
+        }
+    }
+
+    func refreshRemoteSources() {
+        refreshNavidromeSource()
+        refreshJellyfinSource()
+    }
+
+    func refreshNavidromeSource() {
+        navidromeFetchTask?.cancel()
+        guard isNavidromeSourceEnabled else {
+            if !navidromeSongs.isEmpty || !navidromeAlbums.isEmpty {
+                navidromeSongs = []
+                navidromeAlbums = []
+                navidromeRecentlyAddedSongs = []
+                navidromeRecentlyAddedAlbums = []
+                rebuildDerivedLibrary()
+                loadGeneration += 1
+            }
+            return
+        }
+        let settings = NavidromeSettingsStore.load()
+        let base = settings.serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let user = settings.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty, !user.isEmpty, !settings.password.isEmpty else {
+            if !navidromeSongs.isEmpty {
+                navidromeSongs = []
+                navidromeAlbums = []
+                navidromeRecentlyAddedSongs = []
+                navidromeRecentlyAddedAlbums = []
+                rebuildDerivedLibrary()
+                loadGeneration += 1
+            }
+            return
+        }
+        navidromeFetchTask = Task { [weak self] in
+            let songs = await RemoteMusicService.fetchNavidrome(
+                serverURL: base,
+                username: user,
+                password: settings.password
+            )
+            guard !Task.isCancelled else { return }
+            let albums = Self.makeAlbums(from: songs)
+            await MainActor.run {
+                guard let self, self.isNavidromeSourceEnabled else { return }
+                self.navidromeSongs = songs
+                self.navidromeAlbums = albums
+                self.navidromeRecentlyAddedSongs = songs.sorted { $0.dateAdded > $1.dateAdded }
+                self.navidromeRecentlyAddedAlbums = albums.sorted { $0.dateAdded > $1.dateAdded }
+                self.rebuildDerivedLibrary()
+                self.loadGeneration += 1
+            }
+        }
+    }
+
+    func refreshJellyfinSource() {
+        jellyfinFetchTask?.cancel()
+        guard isJellyfinSourceEnabled else {
+            if !jellyfinSongs.isEmpty || !jellyfinAlbums.isEmpty {
+                jellyfinSongs = []
+                jellyfinAlbums = []
+                jellyfinRecentlyAddedSongs = []
+                jellyfinRecentlyAddedAlbums = []
+                rebuildDerivedLibrary()
+                loadGeneration += 1
+            }
+            return
+        }
+        let settings = JellyfinSettingsStore.load()
+        let base = settings.serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let user = settings.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty, !user.isEmpty else {
+            if !jellyfinSongs.isEmpty {
+                jellyfinSongs = []
+                jellyfinAlbums = []
+                jellyfinRecentlyAddedSongs = []
+                jellyfinRecentlyAddedAlbums = []
+                rebuildDerivedLibrary()
+                loadGeneration += 1
+            }
+            return
+        }
+        jellyfinFetchTask = Task { [weak self] in
+            let songs = await RemoteMusicService.fetchJellyfin(
+                serverURL: base,
+                username: user,
+                password: settings.password
+            )
+            guard !Task.isCancelled else { return }
+            let albums = Self.makeAlbums(from: songs)
+            await MainActor.run {
+                guard let self, self.isJellyfinSourceEnabled else { return }
+                self.jellyfinSongs = songs
+                self.jellyfinAlbums = albums
+                self.jellyfinRecentlyAddedSongs = songs.sorted { $0.dateAdded > $1.dateAdded }
+                self.jellyfinRecentlyAddedAlbums = albums.sorted { $0.dateAdded > $1.dateAdded }
+                self.rebuildDerivedLibrary()
+                self.loadGeneration += 1
+            }
+        }
+    }
+
     /// Shows the system Media & Apple Music permission prompt.
     func requestAccess() {
         MPMediaLibrary.requestAuthorization { [weak self] status in
@@ -301,6 +454,7 @@ final class LibraryStore {
                 self.hasLoaded = true
                 self.loadGeneration += 1
 
+                self.refreshRemoteSources()
                 if self.reloadQueued {
                     self.reloadQueued = false
                     self.loadLibrary()
@@ -375,6 +529,18 @@ final class LibraryStore {
             combinedAlbums.append(contentsOf: folderAlbums)
             combinedRecentSongs.append(contentsOf: folderRecentlyAddedSongs)
             combinedRecentAlbums.append(contentsOf: folderRecentlyAddedAlbums)
+        }
+        if isNavidromeSourceEnabled {
+            combinedSongs.append(contentsOf: navidromeSongs)
+            combinedAlbums.append(contentsOf: navidromeAlbums)
+            combinedRecentSongs.append(contentsOf: navidromeRecentlyAddedSongs)
+            combinedRecentAlbums.append(contentsOf: navidromeRecentlyAddedAlbums)
+        }
+        if isJellyfinSourceEnabled {
+            combinedSongs.append(contentsOf: jellyfinSongs)
+            combinedAlbums.append(contentsOf: jellyfinAlbums)
+            combinedRecentSongs.append(contentsOf: jellyfinRecentlyAddedSongs)
+            combinedRecentAlbums.append(contentsOf: jellyfinRecentlyAddedAlbums)
         }
 
         songs = combinedSongs
@@ -941,7 +1107,7 @@ final class LibraryStore {
             let artworkItem = sortedSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem
             return Artist(
                 id: id,
-                source: sortedSongs.contains(where: { $0.source == .appleMusic }) ? .appleMusic : .folder,
+                source: Self.representativeSource(for: sortedSongs),
                 name: sortedSongs[0].artistName,
                 artworkItem: artworkItem,
                 artworkData: artworkItem == nil
@@ -958,6 +1124,14 @@ final class LibraryStore {
         return artists.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
+    }
+
+    private static func representativeSource(for songs: [Song]) -> SongSource {
+        if songs.contains(where: { $0.source == .appleMusic }) { return .appleMusic }
+        if songs.contains(where: { $0.source == .folder }) { return .folder }
+        if songs.contains(where: { $0.source == .navidrome }) { return .navidrome }
+        if songs.contains(where: { $0.source == .jellyfin }) { return .jellyfin }
+        return songs.first?.source ?? .folder
     }
 
     // MARK: App folder scanning

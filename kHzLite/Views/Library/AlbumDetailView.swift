@@ -252,8 +252,11 @@ struct AlbumDetailView: View {
                     if album.source == .appleMusic {
                         AppleMusicBadge()
                             .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
-                    } else {
+                    } else if album.source == .folder {
                         StashFolderBadge(showsAppIcon: false, height: 26)
+                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                    } else {
+                        ServerSourceBadge(source: album.source, height: 26)
                             .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
                     }
                 }
@@ -277,7 +280,8 @@ struct AlbumDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if album.source == .appleMusic {
+            switch album.source {
+            case .appleMusic:
                 FooterInfoRow(
                     title: "From your Apple Music library",
                     message: "Stash plays Apple Music tracks through the media player, so streaming and downloads stay in sync with your library."
@@ -288,12 +292,34 @@ struct AlbumDetailView: View {
                         .scaledToFit()
                         .foregroundStyle(Theme.secondaryText)
                 }
-            } else {
+            case .folder:
                 FooterInfoRow(
                     title: "From your Stash",
                     message: "This album was imported from your Stash."
                 ) {
                     Image("StashOutlineIcon")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(Theme.secondaryText)
+                }
+            case .navidrome:
+                FooterInfoRow(
+                    title: "From your Navidrome server",
+                    message: "This album is streamed from your Navidrome library."
+                ) {
+                    Image("NavidromeOutlineIcon")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(Theme.secondaryText)
+                }
+            case .jellyfin:
+                FooterInfoRow(
+                    title: "From your Jellyfin server",
+                    message: "This album is streamed from your Jellyfin library."
+                ) {
+                    Image("JellyfinIcon")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()

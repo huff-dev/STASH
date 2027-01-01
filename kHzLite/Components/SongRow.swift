@@ -72,6 +72,7 @@ struct MediaCard: View {
     var cornerRadius: CGFloat = 14
     var showsAppleMusicBadge: Bool = false
     var showsStashBadge: Bool = false
+    var source: SongSource? = nil
     var localArtworkData: Data? = nil
     var localID: UInt64 = 0
     var localArtworkURL: URL? = nil
@@ -88,7 +89,10 @@ struct MediaCard: View {
                 localArtworkURL: localArtworkURL
             )
                 .overlay(alignment: .topTrailing) {
-                    if showsAppleMusicBadge {
+                    if showsAppleMusicBadge, let source {
+                        SourceBadge(source: source)
+                            .padding(6)
+                    } else if showsAppleMusicBadge {
                         AppleMusicBadge()
                             .padding(6)
                     } else if showsStashBadge {
@@ -131,8 +135,8 @@ struct AlbumCard: View {
             artworkItem: album.artworkItem,
             title: album.title,
             subtitle: album.artistName,
-            showsAppleMusicBadge: showsAppleMusicBadge && album.source == .appleMusic,
-            showsStashBadge: showsAppleMusicBadge && album.source == .folder,
+            showsAppleMusicBadge: showsAppleMusicBadge,
+            source: album.source,
             localArtworkData: album.artworkData,
             localID: album.id,
             localArtworkURL: album.artworkFileURL,
@@ -156,6 +160,53 @@ struct AppleMusicBadge: View {
                     .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Black source label used for Navidrome/Jellyfin albums and Now Playing.
+struct ServerSourceBadge: View {
+    let source: SongSource
+    var height: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: height * 0.2) {
+            Image(source == .navidrome ? "NavidromeIcon" : "JellyfinIcon")
+                .resizable()
+                .scaledToFit()
+                .frame(width: height * 0.7, height: height * 0.7)
+            Text(source.displayName)
+                .font(.system(size: max(7, height * 0.42), weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, height * 0.28)
+        .frame(height: height)
+        .background {
+            RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
+                .fill(Color.black.opacity(0.92))
+                .overlay {
+                    RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                }
+                .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct SourceBadge: View {
+    let source: SongSource
+    var height: CGFloat = 20
+
+    var body: some View {
+        switch source {
+        case .appleMusic:
+            AppleMusicBadge()
+        case .folder:
+            StashFolderBadge(showsAppIcon: true, height: height)
+        case .navidrome, .jellyfin:
+            ServerSourceBadge(source: source, height: height)
+        }
     }
 }
 
@@ -219,6 +270,43 @@ struct StashFolderSongBadge: View {
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
             .accessibilityHidden(true)
+    }
+}
+
+struct ServerSourceSongBadge: View {
+    let source: SongSource
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(source == .navidrome ? Color(hex: "FFFFFF") : Color(hex: "000B25"))
+            Image(source == .navidrome ? "NavidromeIcon" : "JellyfinIcon")
+                .resizable()
+                .scaledToFit()
+                .padding(2)
+        }
+        .frame(width: 17, height: 17)
+        .overlay {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+        .accessibilityHidden(true)
+    }
+}
+
+struct SourceSongBadge: View {
+    let source: SongSource
+
+    var body: some View {
+        switch source {
+        case .appleMusic:
+            AppleMusicSongBadge()
+        case .folder:
+            StashFolderSongBadge()
+        case .navidrome, .jellyfin:
+            ServerSourceSongBadge(source: source)
+        }
     }
 }
 
@@ -386,13 +474,8 @@ struct SongRow: View {
         .frame(width: 46, height: 46)
         .overlay(alignment: .topTrailing) {
             if showsAppleMusicBadge {
-                if song.isAppleMusic {
-                    AppleMusicSongBadge()
-                        .padding(4)
-                } else {
-                    StashFolderSongBadge()
-                        .padding(4)
-                }
+                SourceSongBadge(source: song.source)
+                    .padding(4)
             }
         }
     }
