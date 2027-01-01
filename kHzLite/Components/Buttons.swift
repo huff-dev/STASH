@@ -418,6 +418,27 @@ struct FooterServerIcon: View {
     }
 }
 
+/// Dropdown contents for the library source filter button.
+struct LibrarySourceFilterMenu: View {
+    @Binding var selection: LibrarySourceFilter
+
+    var body: some View {
+        Section("Sources") {
+            ForEach(LibrarySourceFilter.allCases) { option in
+                Button {
+                    selection = option
+                } label: {
+                    if selection == option {
+                        Label(option.title, systemImage: "checkmark")
+                    } else {
+                        Text(option.title)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Footer block with an icon spanning two rows of text on its right.
 struct FooterInfoRow<Icon: View>: View {
     let title: String

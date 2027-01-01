@@ -7,6 +7,7 @@ struct AlbumsView: View {
     @Environment(LibraryStore.self) private var library
 
     @State private var searchText = ""
+    @State private var sourceFilter: LibrarySourceFilter = .all
     @State private var showSearch = false
     @State private var showsCompactTitle = false
     @State private var searchCollapse: CGFloat = 0
@@ -51,7 +52,8 @@ struct AlbumsView: View {
 
     private var displayedAlbums: [Album] {
         let needle = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered = needle.isEmpty ? library.albums : library.albums.filter {
+        let sourceFiltered = library.albums.filter { sourceFilter.matches($0.source) }
+        let filtered = needle.isEmpty ? sourceFiltered : sourceFiltered.filter {
             $0.title.localizedCaseInsensitiveContains(needle)
                 || $0.artistName.localizedCaseInsensitiveContains(needle)
                 || $0.genre.localizedCaseInsensitiveContains(needle)
@@ -122,7 +124,9 @@ struct AlbumsView: View {
                         EmptyStateView(
                             systemName: "magnifyingglass",
                             title: "No Albums Found",
-                            message: "No albums in your Apple Music library match \u{201C}\(searchText.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}."
+                            message: trimmedQuery.isEmpty
+                                ? "No albums match the selected source filter."
+                                : "No albums in your library match \u{201C}\(trimmedQuery)\u{201D}."
                         )
                     } else {
                         LazyVGrid(columns: columns, spacing: 22) {
@@ -237,6 +241,19 @@ struct AlbumsView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Delete selected albums")
                 } else {
+                    Menu {
+                        LibrarySourceFilterMenu(selection: $sourceFilter)
+                    } label: {
+                        BarIconLabel(
+                            systemName: sourceFilter == .all
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill",
+                            isActive: sourceFilter != .all
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Filter albums by source")
+
                     Menu {
                         sortMenu
                     } label: {

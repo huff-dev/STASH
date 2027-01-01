@@ -11,6 +11,7 @@ struct PlaylistsView: View {
 
     @AppStorage("stash.playlists.sort.v2") private var storedSort = PlaylistSort.recentlyAdded.rawValue
     @State private var searchText = ""
+    @State private var sourceFilter: LibrarySourceFilter = .all
     @State private var showsNewPlaylistAlert = false
     @State private var newPlaylistName = ""
 
@@ -57,9 +58,16 @@ struct PlaylistsView: View {
     }
 
     private var displayedPlaylists: [Playlist] {
+        let sourceFiltered = library.playlists.filter { playlist in
+            guard let source = sourceFilter.source else { return true }
+            if playlist.isCustom {
+                return playlist.songs.contains { $0.source == source }
+            }
+            return source == .appleMusic
+        }
         let filtered = trimmedQuery.isEmpty
-            ? library.playlists
-            : library.playlists.filter { $0.title.localizedCaseInsensitiveContains(trimmedQuery) }
+            ? sourceFiltered
+            : sourceFiltered.filter { $0.title.localizedCaseInsensitiveContains(trimmedQuery) }
 
         switch sort {
         case .name:
@@ -258,6 +266,19 @@ struct PlaylistsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("New Playlist")
+
+                    Menu {
+                        LibrarySourceFilterMenu(selection: $sourceFilter)
+                    } label: {
+                        BarIconLabel(
+                            systemName: sourceFilter == .all
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill",
+                            isActive: sourceFilter != .all
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Filter playlists by source")
 
                     Menu {
                         sortMenu

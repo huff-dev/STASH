@@ -9,6 +9,7 @@ struct SongsView: View {
 
     @AppStorage("stash.songs.sort.v2") private var storedSort = SongSort.recentlyAdded.rawValue
     @State private var searchText = ""
+    @State private var sourceFilter: LibrarySourceFilter = .all
 
     private var sort: SongSort {
         get { SongSort(rawValue: storedSort) ?? .recentlyAdded }
@@ -52,11 +53,12 @@ struct SongsView: View {
     }
 
     private var displayedSongs: [Song] {
+        let sourceFiltered = library.songs.filter { sourceFilter.matches($0.source) }
         let base: [Song]
         if trimmedQuery.isEmpty {
-            base = library.songs
+            base = sourceFiltered
         } else {
-            base = library.songs.filter {
+            base = sourceFiltered.filter {
                 $0.title.localizedCaseInsensitiveContains(trimmedQuery)
                     || $0.artistName.localizedCaseInsensitiveContains(trimmedQuery)
                     || $0.albumTitle.localizedCaseInsensitiveContains(trimmedQuery)
@@ -126,7 +128,9 @@ struct SongsView: View {
                         EmptyStateView(
                             systemName: "magnifyingglass",
                             title: "No Songs Found",
-                            message: "No songs in your Apple Music library match \u{201C}\(trimmedQuery)\u{201D}."
+                            message: trimmedQuery.isEmpty
+                                ? "No songs match the selected source filter."
+                                : "No songs in your library match \u{201C}\(trimmedQuery)\u{201D}."
                         )
                     } else {
                         SongList(
@@ -196,6 +200,19 @@ struct SongsView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Delete selected songs")
                 } else {
+                    Menu {
+                        LibrarySourceFilterMenu(selection: $sourceFilter)
+                    } label: {
+                        BarIconLabel(
+                            systemName: sourceFilter == .all
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill",
+                            isActive: sourceFilter != .all
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Filter songs by source")
+
                     Menu {
                         sortMenu
                     } label: {
