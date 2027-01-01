@@ -7,14 +7,18 @@ import SwiftUI
 struct ExplicitBadge: View {
     var lightOnDark: Bool = false
 
+    private var foreground: Color {
+        lightOnDark ? Color.white.opacity(0.82) : Theme.secondaryText
+    }
+
     var body: some View {
         Text("E")
             .font(Theme.font(9, weight: .heavy))
-            .foregroundStyle(lightOnDark ? Color.white.opacity(0.82) : Theme.secondaryText)
-            .frame(width: 13, height: 13)
-            .background {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(lightOnDark ? Color.white.opacity(0.18) : Color.primary.opacity(0.12))
+            .foregroundStyle(foreground)
+            .frame(width: 15, height: 15)
+            .overlay {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(foreground, lineWidth: 1)
             }
             .accessibilityLabel("Explicit")
     }
