@@ -131,7 +131,10 @@ struct SongsView: View {
                     } else {
                         SongList(
                             songs: displayedSongs,
-                            selectionMode: isSelecting ? $selectedSongIDs : nil
+                            selectionMode: isSelecting ? $selectedSongIDs : nil,
+                            onEnterSelection: { song in
+                                enterSelectionMode(selecting: song)
+                            }
                         ) { song in
                             player.play(song, from: displayedSongs)
                         }
@@ -224,8 +227,12 @@ struct SongsView: View {
         return "Delete \(count) \(count == 1 ? "Song" : "Songs")?"
     }
 
-    private func enterSelectionMode() {
-        selectedSongIDs.removeAll()
+    private func enterSelectionMode(selecting song: Song? = nil) {
+        if let song {
+            selectedSongIDs = [song.id]
+        } else {
+            selectedSongIDs.removeAll()
+        }
         withAnimation(.easeInOut(duration: 0.18)) {
             isSelecting = true
         }

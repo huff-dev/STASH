@@ -247,22 +247,51 @@ struct SongRow: View {
     let onAddToQueue: () -> Void
     let onToggleFavorite: () -> Void
     let onGoToAlbum: () -> Void
+    var onLongPress: (() -> Void)? = nil
+
+    @State private var suppressNextTap = false
 
     var body: some View {
         HStack(spacing: 10) {
             if isSelectionMode {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(
-                        isSelected
-                            ? Theme.accent
-                            : (isSelectable ? Theme.secondaryText : Theme.tertiaryText)
-                    )
-                    .frame(width: 24, height: 40)
-                    .accessibilityHidden(true)
+                Button(action: onToggleSelection) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isSelected ? Theme.accent : Color.clear)
+                            .frame(width: 22, height: 22)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(
+                                isSelected
+                                    ? Theme.accent
+                                    : (isSelectable ? Theme.secondaryText : Theme.tertiaryText),
+                                lineWidth: 1.7
+                            )
+                            .frame(width: 22, height: 22)
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(Theme.background)
+                        }
+                    }
+                    .frame(width: 26, height: 40)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(TapOnlyButtonStyle())
+                .disabled(!isSelectable)
+                .accessibilityLabel(isSelected ? "Deselect \(song.title)" : "Select \(song.title)")
             }
 
-            Button(action: isSelectionMode ? onToggleSelection : onPlay) {
+            Button(action: {
+                if suppressNextTap {
+                    suppressNextTap = false
+                    return
+                }
+                if isSelectionMode {
+                    onToggleSelection()
+                } else {
+                    onPlay()
+                }
+            }) {
                 HStack(spacing: 12) {
                     if showsTrackNumber {
                         trackNumberLabel
@@ -276,6 +305,17 @@ struct SongRow: View {
             }
             .buttonStyle(TapOnlyButtonStyle())
             .disabled(isSelectionMode && !isSelectable)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .onEnded { _ in
+                        guard !isSelectionMode, let onLongPress else { return }
+                        suppressNextTap = true
+                        onLongPress()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                            suppressNextTap = false
+                        }
+                    }
+            )
             .accessibilityLabel(
                 isSelectionMode
                     ? (isSelected ? "Deselect \(song.title)" : "Select \(song.title)")
@@ -522,6 +562,7 @@ struct SongList: View {
     let playlistID: MPMediaEntityPersistentID?
     let selectionMode: Binding<Set<MPMediaEntityPersistentID>>?
     let showsFavoriteStar: Bool
+    let onEnterSelection: ((Song) -> Void)?
 
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
@@ -539,6 +580,7 @@ struct SongList: View {
         playlistID: MPMediaEntityPersistentID? = nil,
         selectionMode: Binding<Set<MPMediaEntityPersistentID>>? = nil,
         showsFavoriteStar: Bool = true,
+        onEnterSelection: ((Song) -> Void)? = nil,
         onPlay: @escaping (Song) -> Void
     ) {
         self.songs = songs
@@ -547,6 +589,7 @@ struct SongList: View {
         self.playlistID = playlistID
         self.selectionMode = selectionMode
         self.showsFavoriteStar = showsFavoriteStar
+        self.onEnterSelection = onEnterSelection
         self.onPlay = onPlay
     }
 
@@ -599,7 +642,10 @@ struct SongList: View {
                     onPlayNext: { player.playNext(song) },
                     onAddToQueue: { player.addToQueue(song) },
                     onToggleFavorite: { library.toggleFavorite(song) },
-                    onGoToAlbum: { router.push(.album(song.albumID)) }
+                    onGoToAlbum: { router.push(.album(song.albumID)) },
+                    onLongPress: (!isSelecting && isSelectable) ? onEnterSelection.map { handler in
+                        { handler(song) }
+                    } : nil
                 )
 
                 if index < songs.count - 1 {
