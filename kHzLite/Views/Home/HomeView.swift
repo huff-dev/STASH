@@ -457,7 +457,7 @@ private struct AlbumSlideshowBackground: View {
                     .blur(radius: artworkBlur, opaque: true)
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .frame(width: proxy.size.width, height: proxy.size.height + pullDistance, alignment: .top)
             .clipped()
         }
         .allowsHitTesting(false)
