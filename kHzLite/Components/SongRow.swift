@@ -90,7 +90,7 @@ struct MediaCard: View {
             )
                 .overlay(alignment: .topTrailing) {
                     if showsAppleMusicBadge, let source {
-                        SourceBadge(source: source)
+                        SourceMiniBadge(source: source)
                             .padding(6)
                     } else if showsAppleMusicBadge {
                         AppleMusicBadge()
@@ -207,6 +207,57 @@ struct SourceBadge: View {
         case .navidrome, .jellyfin:
             ServerSourceBadge(source: source, height: height)
         }
+    }
+}
+
+/// Compact square source icon used on album/playlist card artwork.
+struct SourceMiniBadge: View {
+    let source: SongSource
+    var size: CGFloat = 22
+
+    var body: some View {
+        ZStack {
+            switch source {
+            case .appleMusic:
+                RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: "FB5C74"), Color(hex: "FA233B")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.46, weight: .bold))
+                    .foregroundStyle(.white)
+            case .folder:
+                Image("LaunchIcon")
+                    .resizable()
+                    .scaledToFit()
+            case .navidrome:
+                RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                    .fill(Color(hex: "FFFFFF"))
+                Image("NavidromeIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size * 0.11)
+            case .jellyfin:
+                RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                    .fill(Color(hex: "000B25"))
+                Image("JellyfinIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size * 0.16)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.30), radius: 2, x: 0, y: 1)
+        .accessibilityHidden(true)
     }
 }
 

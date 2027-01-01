@@ -157,7 +157,7 @@ enum RemoteMusicService {
             } else {
                 artworkURL = nil
             }
-            let dateAdded = parseDate(raw["created"]) ?? fallbackDate
+            let dateAdded = Date()
             songs.append(Song(
                 remoteSource: .navidrome,
                 remoteSongID: songID,
@@ -183,7 +183,7 @@ enum RemoteMusicService {
         username: String,
         password: String
     ) async -> [Song] {
-        let base = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = normalizedJellyfinBase(serverURL)
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !base.isEmpty, !user.isEmpty else { return [] }
 
@@ -276,7 +276,7 @@ enum RemoteMusicService {
                     URLQueryItem(name: "api_key", value: accessToken)
                 ]
             )
-            let dateAdded = parseDate(raw["DateCreated"]) ?? Date()
+            let dateAdded = Date()
             let remoteAlbumID = albumID?.isEmpty == false
                 ? albumID!
                 : "\(albumName)|\(artist)"
@@ -302,6 +302,24 @@ enum RemoteMusicService {
     }
 
     // MARK: Helpers
+
+    static func normalizedJellyfinBase(_ raw: String) -> String {
+        var base = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hash = base.firstIndex(of: "#") {
+            base = String(base[..<hash])
+        }
+        while base.hasSuffix("/") {
+            base.removeLast()
+        }
+        for suffix in ["/web/index.html", "/web"] where base.lowercased().hasSuffix(suffix) {
+            base.removeLast(suffix.count)
+            break
+        }
+        while base.hasSuffix("/") {
+            base.removeLast()
+        }
+        return base
+    }
 
     private static func endpointURL(base: String, pathComponents: [String], queryItems: [URLQueryItem]) -> URL? {
         var raw = base.trimmingCharacters(in: .whitespacesAndNewlines)

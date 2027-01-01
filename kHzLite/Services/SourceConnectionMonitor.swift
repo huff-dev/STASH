@@ -163,7 +163,8 @@ final class SourceConnectionMonitor {
     private static func checkJellyfin(
         _ settings: (serverURL: String, username: String, password: String)
     ) async -> SourceConnectionStatus {
-        guard let infoURL = endpointURL(base: settings.serverURL, pathComponents: ["System", "Info", "Public"]) else {
+        let base = RemoteMusicService.normalizedJellyfinBase(settings.serverURL)
+        guard let infoURL = endpointURL(base: base, pathComponents: ["System", "Info", "Public"]) else {
             return .offline
         }
         var infoRequest = URLRequest(url: infoURL)
@@ -181,7 +182,7 @@ final class SourceConnectionMonitor {
             return .offline
         }
 
-        guard let authURL = endpointURL(base: settings.serverURL, pathComponents: ["Users", "AuthenticateByName"]) else {
+        guard let authURL = endpointURL(base: base, pathComponents: ["Users", "AuthenticateByName"]) else {
             return .offline
         }
         var authRequest = URLRequest(url: authURL)
