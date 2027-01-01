@@ -1093,6 +1093,13 @@ final class LibraryStore {
 
     private static func makeArtists(from songs: [Song], albums: [Album]) -> [Artist] {
         let groups = Dictionary(grouping: songs, by: \.artistID)
+        var albumsByArtistID: [MPMediaEntityPersistentID: [Album]] = [:]
+        for album in albums {
+            var seenArtists = Set<MPMediaEntityPersistentID>()
+            for song in album.songs where seenArtists.insert(song.artistID).inserted {
+                albumsByArtistID[song.artistID, default: []].append(album)
+            }
+        }
 
         let artists: [Artist] = groups.map { id, items in
             let sortedSongs = items.sorted { lhs, rhs in
@@ -1101,9 +1108,7 @@ final class LibraryStore {
                 }
                 return lhs.playCount > rhs.playCount
             }
-            let artistAlbums = albums.filter { album in
-                album.songs.contains(where: { $0.artistID == id })
-            }
+            let artistAlbums = albumsByArtistID[id] ?? []
             let artworkItem = sortedSongs.first(where: { $0.mediaItem?.artwork != nil })?.mediaItem
             return Artist(
                 id: id,

@@ -78,6 +78,8 @@ struct ArtistsView: View {
     }
 
     var body: some View {
+        let artists = displayedArtists
+
         ZStack {
             Theme.background.ignoresSafeArea()
 
@@ -95,15 +97,15 @@ struct ArtistsView: View {
                             .opacity(searchFieldOpacity)
                     }
 
-                    if displayedArtists.isEmpty {
+                    if artists.isEmpty {
                         EmptyStateView(
                             systemName: "magnifyingglass",
                             title: "No Artists Found",
                             message: "No artists in your Apple Music library match \u{201C}\(trimmedQuery)\u{201D}."
                         )
                     } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(displayedArtists.enumerated()), id: \.element.id) { index, artist in
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(artists.enumerated()), id: \.element.id) { index, artist in
                                 Button {
                                     router.push(.artist(artist.id))
                                 } label: {
@@ -160,7 +162,7 @@ struct ArtistsView: View {
                                     }
                                 }
 
-                                if index < displayedArtists.count - 1 {
+                                if index < artists.count - 1 {
                                     Divider()
                                         .overlay(Theme.separator)
                                         .padding(.leading, 68)
