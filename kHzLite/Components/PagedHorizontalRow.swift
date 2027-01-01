@@ -10,6 +10,7 @@ struct PagedHorizontalRow<Item: Identifiable, Content: View>: View {
     private let content: (Item) -> Content
 
     @State private var index = 0
+    @State private var isSliding = false
 
     init(
         items: [Item],
@@ -45,19 +46,25 @@ struct PagedHorizontalRow<Item: Identifiable, Content: View>: View {
                     .onEnded { value in
                         let dx = value.translation.width
                         let dy = value.translation.height
-                        guard abs(dx) > abs(dy), abs(dx) > 32 else { return }
+                        guard !isSliding, abs(dx) > abs(dy), abs(dx) > 32 else { return }
                         let target = dx < 0
                             ? min(index + 1, maxIndex)
                             : max(index - 1, 0)
                         guard target != index else { return }
                         index = target
-                        withAnimation(.easeInOut(duration: 0.75)) {
+                        isSliding = true
+                        withAnimation(.snappy(duration: 0.35, extraBounce: 0.03)) {
                             proxy.scrollTo(items[target].id, anchor: .leading)
+                        }
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 350_000_000)
+                            isSliding = false
                         }
                     }
             )
             .onChange(of: items.map(\.id)) { _, _ in
                 index = 0
+                isSliding = false
                 if let firstID = items.first?.id {
                     proxy.scrollTo(firstID, anchor: .leading)
                 }
