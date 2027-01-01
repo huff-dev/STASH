@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Horizontal carousel that advances exactly one item per swipe with a controlled
-/// animation, without allowing free scrolling.
+/// Horizontal carousel that tracks the finger and advances exactly one item per
+/// swipe, without allowing free scrolling.
 struct PagedHorizontalRow<Item: Identifiable, Content: View>: View {
     let items: [Item]
     let itemWidth: CGFloat
@@ -10,7 +10,7 @@ struct PagedHorizontalRow<Item: Identifiable, Content: View>: View {
     private let content: (Item) -> Content
 
     @State private var index = 0
-    @State private var isSliding = false
+    @State private var dragOffset: CGFloat = 0
 
     init(
         items: [Item],
@@ -26,49 +26,69 @@ struct PagedHorizontalRow<Item: Identifiable, Content: View>: View {
         self.content = content
     }
 
+    private var step: CGFloat { itemWidth + spacing }
     private var maxIndex: Int { max(items.count - 1, 0) }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: spacing) {
-                    ForEach(items) { item in
-                        content(item)
-                            .frame(width: itemWidth, alignment: .leading)
-                            .id(item.id)
-                    }
-                }
-            }
-            .contentMargins(.horizontal, horizontalPadding, for: .scrollContent)
-            .scrollDisabled(true)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 15)
-                    .onEnded { value in
-                        let dx = value.translation.width
-                        let dy = value.translation.height
-                        guard !isSliding, abs(dx) > abs(dy), abs(dx) > 32 else { return }
-                        let target = dx < 0
-                            ? min(index + 1, maxIndex)
-                            : max(index - 1, 0)
-                        guard target != index else { return }
-                        index = target
-                        isSliding = true
-                        withAnimation(.snappy(duration: 0.35, extraBounce: 0.03)) {
-                            proxy.scrollTo(items[target].id, anchor: .leading)
-                        }
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 350_000_000)
-                            isSliding = false
-                        }
-                    }
-            )
-            .onChange(of: items.map(\.id)) { _, _ in
-                index = 0
-                isSliding = false
-                if let firstID = items.first?.id {
-                    proxy.scrollTo(firstID, anchor: .leading)
-                }
+        HStack(spacing: spacing) {
+            ForEach(items) { item in
+                content(item)
+                    .frame(width: itemWidth, alignment: .leading)
             }
         }
+        .padding(.horizontal, horizontalPadding)
+        .offset(x: -CGFloat(index) * step + dragOffset)
+        .containerRelativeFrame(.horizontal, alignment: .leading)
+        .clipped()
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .onChanged { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard abs(dx) > abs(dy) else { return }
+                    dragOffset = clampedOffset(dx)
+                }
+                .onEnded { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard abs(dx) > abs(dy) else {
+                        withAnimation(.snappy(duration: 0.25)) {
+                            dragOffset = 0
+                        }
+                        return
+                    }
+                    let projected = value.predictedEndTranslation.width
+                    let flickThreshold = max(48, itemWidth * 0.3)
+                    let wantsNext = dx < -28 || (dx < -6 && projected < -flickThreshold)
+                    let wantsPrevious = dx > 28 || (dx > 6 && projected > flickThreshold)
+                    var target = index
+                    if wantsNext {
+                        target = min(index + 1, maxIndex)
+                    } else if wantsPrevious {
+                        target = max(index - 1, 0)
+                    }
+                    withAnimation(.snappy(duration: 0.34, extraBounce: 0.03)) {
+                        index = target
+                        dragOffset = 0
+                    }
+                }
+        )
+        .onChange(of: items.map(\.id)) { _, _ in
+            index = 0
+            dragOffset = 0
+        }
+    }
+
+    private func clampedOffset(_ dx: CGFloat) -> CGFloat {
+        let minimum: CGFloat = index == maxIndex ? 0 : -step
+        let maximum: CGFloat = index == 0 ? 0 : step
+        if dx < minimum {
+            return minimum + (dx - minimum) * 0.25
+        }
+        if dx > maximum {
+            return maximum + (dx - maximum) * 0.25
+        }
+        return dx
     }
 }
