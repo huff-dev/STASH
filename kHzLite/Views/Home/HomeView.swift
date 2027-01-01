@@ -188,8 +188,13 @@ private struct HomeContent: View {
         slideshowIndex = 0
 
         let items = picks.map(\.artworkItem)
+        let localEntries: [(url: URL, id: UInt64)] = picks.compactMap { album in
+            guard let url = album.artworkFileURL else { return nil }
+            return (url, album.id)
+        }
         Task(priority: .utility) {
             await ArtworkLoader.shared.prewarm(items: items, sizes: [1200])
+            await ArtworkLoader.shared.prewarmLocalFiles(localEntries, sizes: [1200])
         }
     }
 

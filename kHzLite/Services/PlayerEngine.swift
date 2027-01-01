@@ -1218,9 +1218,21 @@ final class PlayerEngine {
     /// Decodes the high-resolution Now Playing artwork ahead of time so presenting the
     /// player never waits on artwork rendering, keeping the zoom transition smooth.
     private func preloadArtwork(for song: Song) {
-        guard song.source == .appleMusic, let item = song.mediaItem else { return }
-        Task(priority: .userInitiated) {
-            await ArtworkLoader.shared.prewarm(items: [item], sizes: [110, 2200])
+        if song.source == .appleMusic, let item = song.mediaItem {
+            Task(priority: .userInitiated) {
+                await ArtworkLoader.shared.prewarm(items: [item], sizes: [110, 2200])
+            }
+            return
+        }
+        if let url = song.localArtworkFileURL {
+            Task(priority: .userInitiated) {
+                await ArtworkLoader.shared.prewarmLocalFiles([(url: url, id: song.id)], sizes: [110, 2200])
+            }
+        } else if let data = song.localArtworkData {
+            Task(priority: .userInitiated) {
+                _ = await ArtworkLoader.shared.image(localData: data, id: song.id, pixelSize: 110)
+                _ = await ArtworkLoader.shared.image(localData: data, id: song.id, pixelSize: 2200)
+            }
         }
     }
 

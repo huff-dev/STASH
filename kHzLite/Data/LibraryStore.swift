@@ -438,11 +438,26 @@ final class LibraryStore {
         let albumItems = albums.prefix(12).map(\.artworkItem)
         let artistItems = artists.prefix(12).map(\.artworkItem)
         let playlistItems = playlists.prefix(10).map(\.artworkItem)
+        let albumLocal = albums.prefix(12).compactMap { album -> (url: URL, id: UInt64)? in
+            guard let url = album.artworkFileURL else { return nil }
+            return (url, album.id)
+        }
+        let artistLocal = artists.prefix(12).compactMap { artist -> (url: URL, id: UInt64)? in
+            guard let url = artist.artworkFileURL else { return nil }
+            return (url, artist.id)
+        }
+        let playlistLocal = playlists.prefix(10).compactMap { playlist -> (url: URL, id: UInt64)? in
+            guard let url = playlist.artworkFileURL else { return nil }
+            return (url, playlist.id)
+        }
 
         Task(priority: .utility) {
             await ArtworkLoader.shared.prewarm(items: albumItems, sizes: [420])
             await ArtworkLoader.shared.prewarm(items: artistItems, sizes: [220])
             await ArtworkLoader.shared.prewarm(items: playlistItems, sizes: [420])
+            await ArtworkLoader.shared.prewarmLocalFiles(albumLocal, sizes: [420])
+            await ArtworkLoader.shared.prewarmLocalFiles(artistLocal, sizes: [220])
+            await ArtworkLoader.shared.prewarmLocalFiles(playlistLocal, sizes: [420])
         }
     }
 

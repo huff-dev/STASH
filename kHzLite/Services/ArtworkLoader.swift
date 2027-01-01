@@ -49,10 +49,29 @@ final class ArtworkLoader: @unchecked Sendable {
         return cacheDirectory.appendingPathComponent("\(id)-\(Int(pixelSize.rounded())).jpg")
     }
 
-    /// Synchronous memory-cache lookup (NSCache is thread-safe).
+    private func loadDiskImage(at url: URL?, key: NSString) -> UIImage? {
+        guard let url, let diskImage = UIImage(contentsOfFile: url.path) else { return nil }
+        let decoded = forceDecoded(diskImage)
+        storeInMemory(decoded, key: key)
+        return decoded
+    }
+
+    private func cachedImageFromDisk(for item: MPMediaItem, pixelSize: CGFloat) -> UIImage? {
+        loadDiskImage(
+            at: fileURL(for: item, pixelSize: pixelSize),
+            key: cacheKey(for: item, pixelSize: pixelSize)
+        )
+    }
+
+    /// Synchronous memory-cache lookup with a disk-cache fallback so artwork can
+    /// render on the very first frame after a cold launch.
     func cachedImage(for item: MPMediaItem?, pixelSize: CGFloat) -> UIImage? {
         guard let item else { return nil }
-        return cache.object(forKey: cacheKey(for: item, pixelSize: pixelSize))
+        let key = cacheKey(for: item, pixelSize: pixelSize)
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
+        return cachedImageFromDisk(for: item, pixelSize: pixelSize)
     }
 
     /// Synchronous lookup that falls back to other cached sizes for the same item,
@@ -63,12 +82,20 @@ final class ArtworkLoader: @unchecked Sendable {
         fallbackSizes: [CGFloat]
     ) -> UIImage? {
         guard let item else { return nil }
-        if let exact = cache.object(forKey: cacheKey(for: item, pixelSize: pixelSize)) {
+        let exactKey = cacheKey(for: item, pixelSize: pixelSize)
+        if let exact = cache.object(forKey: exactKey) {
             return exact
         }
+        if let exactDisk = cachedImageFromDisk(for: item, pixelSize: pixelSize) {
+            return exactDisk
+        }
         for size in fallbackSizes {
-            if let image = cache.object(forKey: cacheKey(for: item, pixelSize: size)) {
+            let key = cacheKey(for: item, pixelSize: size)
+            if let image = cache.object(forKey: key) {
                 return image
+            }
+            if let diskImage = cachedImageFromDisk(for: item, pixelSize: size) {
+                return diskImage
             }
         }
         return nil
@@ -82,16 +109,26 @@ final class ArtworkLoader: @unchecked Sendable {
         "local-file-\(id)-\(Int(pixelSize.rounded()))-\(url.lastPathComponent)" as NSString
     }
 
+    private func localDiskFileURL(for key: NSString) -> URL? {
+        guard let cacheDirectory else { return nil }
+        return cacheDirectory.appendingPathComponent("local-\(syntheticMediaID(key as String)).jpg")
+    }
+
     /// Synchronous memory-cache lookup for artwork embedded in app-folder files.
     func cachedImage(localData: Data?, id: UInt64, pixelSize: CGFloat) -> UIImage? {
         guard localData != nil else { return nil }
         return cache.object(forKey: localCacheKey(id: id, pixelSize: pixelSize))
     }
 
-    /// Synchronous memory-cache lookup for cached local artwork files.
+    /// Synchronous memory-cache lookup with a disk-cache fallback for cached local
+    /// artwork files.
     func cachedImage(localFileURL: URL?, id: UInt64, pixelSize: CGFloat) -> UIImage? {
         guard let url = localFileURL else { return nil }
-        return cache.object(forKey: localFileCacheKey(url: url, id: id, pixelSize: pixelSize))
+        let key = localFileCacheKey(url: url, id: id, pixelSize: pixelSize)
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
+        return loadDiskImage(at: localDiskFileURL(for: key), key: key)
     }
 
     /// Lazily loads and downsamples a cached local artwork file off the main thread.
@@ -106,6 +143,13 @@ final class ArtworkLoader: @unchecked Sendable {
             decodeQueue.async {
                 if let cached = self.cache.object(forKey: key) {
                     continuation.resume(returning: cached)
+                    return
+                }
+                let diskURL = self.localDiskFileURL(for: key)
+                if let diskURL, let diskImage = UIImage(contentsOfFile: diskURL.path) {
+                    let decoded = self.forceDecoded(diskImage)
+                    self.storeInMemory(decoded, key: key)
+                    continuation.resume(returning: decoded)
                     return
                 }
                 guard let data = try? Data(contentsOf: url),
@@ -125,6 +169,11 @@ final class ArtworkLoader: @unchecked Sendable {
                     source.draw(in: CGRect(origin: .zero, size: targetSize))
                 }
                 self.storeInMemory(decoded, key: key)
+                if let diskURL, let cacheData = decoded.jpegData(compressionQuality: 0.95) {
+                    self.diskQueue.async {
+                        self.writeToDisk(cacheData, url: diskURL)
+                    }
+                }
                 continuation.resume(returning: decoded)
             }
         }
@@ -224,6 +273,16 @@ final class ArtworkLoader: @unchecked Sendable {
             guard !Task.isCancelled else { return }
             for size in sizes {
                 _ = await image(for: item, pixelSize: size)
+            }
+        }
+    }
+
+    /// Warms the memory and disk caches for local-folder artwork at requested sizes.
+    func prewarmLocalFiles(_ entries: [(url: URL, id: UInt64)], sizes: [CGFloat]) async {
+        for entry in entries {
+            guard !Task.isCancelled else { return }
+            for size in sizes {
+                _ = await image(localFileURL: entry.url, id: entry.id, pixelSize: size)
             }
         }
     }
