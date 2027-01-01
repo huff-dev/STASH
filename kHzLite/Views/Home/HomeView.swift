@@ -251,36 +251,34 @@ private struct HomeContent: View {
                 router.push(.albums)
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            if library.albums.isEmpty {
                 HStack(alignment: .top, spacing: 14) {
-                    if library.albums.isEmpty {
-                        ForEach(0..<3, id: \.self) { _ in
-                            VStack(alignment: .leading, spacing: 9) {
-                                HomeSkeletonBlock(cornerRadius: 14)
-                                    .frame(width: 150, height: 150)
-                                HomeSkeletonBlock(cornerRadius: 4)
-                                    .frame(width: 112, height: 14)
-                                HomeSkeletonBlock(cornerRadius: 4)
-                                    .frame(width: 82, height: 12)
-                            }
-                            .frame(width: 150, alignment: .leading)
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 9) {
+                            HomeSkeletonBlock(cornerRadius: 14)
+                                .frame(width: 150, height: 150)
+                            HomeSkeletonBlock(cornerRadius: 4)
+                                .frame(width: 112, height: 14)
+                            HomeSkeletonBlock(cornerRadius: 4)
+                                .frame(width: 82, height: 12)
                         }
-                    } else {
-                        ForEach(library.albums.prefix(12)) { album in
-                            Button {
-                                router.push(.album(album.id))
-                            } label: {
-                                AlbumCard(album: album, showsAppleMusicBadge: true)
-                                    .frame(width: 150, alignment: .leading)
-                            }
-                            .buttonStyle(PressableButtonStyle())
-                        }
+                        .frame(width: 150, alignment: .leading)
                     }
                 }
-                .scrollTargetLayout()
+                .padding(.horizontal, Theme.horizontalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+            } else {
+                PagedHorizontalRow(items: Array(library.albums.prefix(12)), itemWidth: 150, spacing: 14) { album in
+                    Button {
+                        router.push(.album(album.id))
+                    } label: {
+                        AlbumCard(album: album, showsAppleMusicBadge: true)
+                            .frame(width: 150, alignment: .leading)
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                }
             }
-            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
@@ -290,48 +288,46 @@ private struct HomeContent: View {
                 router.push(.artists)
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            if library.artists.isEmpty {
                 HStack(alignment: .top, spacing: 18) {
-                    if library.artists.isEmpty {
-                        ForEach(0..<4, id: \.self) { _ in
-                            VStack(spacing: 8) {
-                                HomeSkeletonBlock(cornerRadius: 44)
-                                    .frame(width: 88, height: 88)
-                                HomeSkeletonBlock(cornerRadius: 4)
-                                    .frame(width: 66, height: 12)
-                            }
-                            .frame(width: 96)
+                    ForEach(0..<4, id: \.self) { _ in
+                        VStack(spacing: 8) {
+                            HomeSkeletonBlock(cornerRadius: 44)
+                                .frame(width: 88, height: 88)
+                            HomeSkeletonBlock(cornerRadius: 4)
+                                .frame(width: 66, height: 12)
                         }
-                    } else {
-                        ForEach(library.artists.prefix(12)) { artist in
-                            Button {
-                                router.push(.artist(artist.id))
-                            } label: {
-                                VStack(spacing: 8) {
-                                    AvatarArtwork(
-                                        item: artist.artworkItem,
-                                        size: 88,
-                                        pixelSize: 340,
-                                        localArtworkData: artist.artworkData,
-                                        localID: artist.id,
-                                        localArtworkURL: artist.artworkFileURL
-                                    )
-                                    Text(artist.name)
-                                        .font(Theme.font(14, weight: .medium))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                        .frame(width: 96)
-                                }
-                            }
-                            .buttonStyle(PressableButtonStyle())
-                            .accessibilityLabel(artist.name)
-                        }
+                        .frame(width: 96)
                     }
                 }
-                .scrollTargetLayout()
+                .padding(.horizontal, Theme.horizontalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+            } else {
+                PagedHorizontalRow(items: Array(library.artists.prefix(12)), itemWidth: 96, spacing: 18) { artist in
+                    Button {
+                        router.push(.artist(artist.id))
+                    } label: {
+                        VStack(spacing: 8) {
+                            AvatarArtwork(
+                                item: artist.artworkItem,
+                                size: 88,
+                                pixelSize: 340,
+                                localArtworkData: artist.artworkData,
+                                localID: artist.id,
+                                localArtworkURL: artist.artworkFileURL
+                            )
+                            Text(artist.name)
+                                .font(Theme.font(14, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .frame(width: 96)
+                        }
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .accessibilityLabel(artist.name)
+                }
             }
-            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
@@ -341,42 +337,40 @@ private struct HomeContent: View {
                 router.push(.playlists)
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            if library.playlists.isEmpty {
                 HStack(alignment: .top, spacing: 14) {
-                    if library.playlists.isEmpty {
-                        ForEach(0..<3, id: \.self) { _ in
-                            VStack(alignment: .leading, spacing: 9) {
-                                HomeSkeletonBlock(cornerRadius: 14)
-                                    .frame(width: 160, height: 160)
-                                HomeSkeletonBlock(cornerRadius: 4)
-                                    .frame(width: 116, height: 14)
-                            }
-                            .frame(width: 160, alignment: .leading)
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 9) {
+                            HomeSkeletonBlock(cornerRadius: 14)
+                                .frame(width: 160, height: 160)
+                            HomeSkeletonBlock(cornerRadius: 4)
+                                .frame(width: 116, height: 14)
                         }
-                    } else {
-                        ForEach(library.playlists.prefix(12)) { playlist in
-                            Button {
-                                router.push(.playlist(playlist.id))
-                            } label: {
-                                MediaCard(
-                                    artworkItem: playlist.artworkItem,
-                                    title: playlist.title,
-                                    subtitle: nil,
-                                    showsAppleMusicBadge: !playlist.isCustom,
-                                    showsStashBadge: playlist.isCustom,
-                                    localID: playlist.id,
-                                    localArtworkURL: playlist.artworkFileURL
-                                )
-                                .frame(width: 160, alignment: .leading)
-                            }
-                            .buttonStyle(PressableButtonStyle())
-                        }
+                        .frame(width: 160, alignment: .leading)
                     }
                 }
-                .scrollTargetLayout()
+                .padding(.horizontal, Theme.horizontalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+            } else {
+                PagedHorizontalRow(items: Array(library.playlists.prefix(12)), itemWidth: 160, spacing: 14) { playlist in
+                    Button {
+                        router.push(.playlist(playlist.id))
+                    } label: {
+                        MediaCard(
+                            artworkItem: playlist.artworkItem,
+                            title: playlist.title,
+                            subtitle: nil,
+                            showsAppleMusicBadge: !playlist.isCustom,
+                            showsStashBadge: playlist.isCustom,
+                            localID: playlist.id,
+                            localArtworkURL: playlist.artworkFileURL
+                        )
+                        .frame(width: 160, alignment: .leading)
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                }
             }
-            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 }

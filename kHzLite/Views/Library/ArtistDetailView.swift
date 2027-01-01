@@ -121,22 +121,19 @@ struct ArtistDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Albums")
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(artist.albums) { album in
-                        Button {
-                            router.push(.album(album.id))
-                        } label: {
-                            AlbumCard(album: album, showsAppleMusicBadge: true)
-                                .frame(width: 160, alignment: .leading)
-                        }
-                        .buttonStyle(PressableButtonStyle())
-                    }
+            PagedHorizontalRow(
+                items: artist.albums,
+                itemWidth: 160,
+                spacing: 14
+            ) { album in
+                Button {
+                    router.push(.album(album.id))
+                } label: {
+                    AlbumCard(album: album, showsAppleMusicBadge: true)
+                        .frame(width: 160, alignment: .leading)
                 }
-                .scrollTargetLayout()
+                .buttonStyle(PressableButtonStyle())
             }
-            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
         .padding(.top, 26)
     }

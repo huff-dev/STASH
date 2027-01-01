@@ -14,6 +14,7 @@
 		6BB395CA892246B564787ED6 /* Buttons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032D49B48A3446714886E21E /* Buttons.swift */; };
 		5B958D43A9BC37403B42CBA9 /* MiniPlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1DF9515622AAB672B8B6D57 /* MiniPlayerBar.swift */; };
 		27ABFB211E65975CB206F868 /* NowPlayingControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAB2A833FADEBD91C6E0B929 /* NowPlayingControls.swift */; };
+		D9B116D2708C41A60F8BF71C /* PagedHorizontalRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CB94F95DC3D5ABE2C92F72 /* PagedHorizontalRow.swift */; };
 		19969FF455CA30424EDF9B04 /* SongRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C45527EE222E5BBA90C0A75B /* SongRow.swift */; };
 		FCA8ED7BB75FA341945B0BB4 /* SystemVolumeSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B31CA23BF1F49F8D8BE61F /* SystemVolumeSlider.swift */; };
 		0BB279A7224138F6024432F9 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CD57958F45042BC1D076DF /* LibraryStore.swift */; };
@@ -58,6 +59,7 @@
 		032D49B48A3446714886E21E /* Buttons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buttons.swift; sourceTree = "<group>"; };
 		F1DF9515622AAB672B8B6D57 /* MiniPlayerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerBar.swift; sourceTree = "<group>"; };
 		BAB2A833FADEBD91C6E0B929 /* NowPlayingControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingControls.swift; sourceTree = "<group>"; };
+		F1CB94F95DC3D5ABE2C92F72 /* PagedHorizontalRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagedHorizontalRow.swift; sourceTree = "<group>"; };
 		C45527EE222E5BBA90C0A75B /* SongRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongRow.swift; sourceTree = "<group>"; };
 		78B31CA23BF1F49F8D8BE61F /* SystemVolumeSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemVolumeSlider.swift; sourceTree = "<group>"; };
 		57CD57958F45042BC1D076DF /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
@@ -179,6 +181,7 @@
 				032D49B48A3446714886E21E /* Buttons.swift */,
 				F1DF9515622AAB672B8B6D57 /* MiniPlayerBar.swift */,
 				BAB2A833FADEBD91C6E0B929 /* NowPlayingControls.swift */,
+				F1CB94F95DC3D5ABE2C92F72 /* PagedHorizontalRow.swift */,
 				C45527EE222E5BBA90C0A75B /* SongRow.swift */,
 				78B31CA23BF1F49F8D8BE61F /* SystemVolumeSlider.swift */,
 			);
@@ -394,6 +397,7 @@
 				6BB395CA892246B564787ED6 /* Buttons.swift in Sources */,
 				5B958D43A9BC37403B42CBA9 /* MiniPlayerBar.swift in Sources */,
 				27ABFB211E65975CB206F868 /* NowPlayingControls.swift in Sources */,
+				D9B116D2708C41A60F8BF71C /* PagedHorizontalRow.swift in Sources */,
 				19969FF455CA30424EDF9B04 /* SongRow.swift in Sources */,
 				FCA8ED7BB75FA341945B0BB4 /* SystemVolumeSlider.swift in Sources */,
 				0BB279A7224138F6024432F9 /* LibraryStore.swift in Sources */,
