@@ -87,6 +87,28 @@ final class SourceConnectionMonitor {
         }
     }
 
+    static func testNavidrome(
+        serverURL: String,
+        username: String,
+        password: String
+    ) async -> SourceConnectionStatus {
+        let base = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty, !user.isEmpty, !password.isEmpty else { return .unconfigured }
+        return await checkNavidrome((serverURL: base, username: user, password: password))
+    }
+
+    static func testJellyfin(
+        serverURL: String,
+        username: String,
+        password: String
+    ) async -> SourceConnectionStatus {
+        let base = RemoteMusicService.normalizedJellyfinBase(serverURL)
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty, !user.isEmpty else { return .unconfigured }
+        return await checkJellyfin((serverURL: base, username: user, password: password))
+    }
+
     private static func isConfigured(serverURL: String, username: String, password: String) -> Bool {
         let url = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)

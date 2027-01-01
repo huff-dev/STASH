@@ -639,6 +639,8 @@ private struct NavidromeSettingsSheet: View {
     @State private var serverURL: String
     @State private var username: String
     @State private var password: String
+    @State private var isTestingConnection = false
+    @State private var connectionTestResult: Bool?
 
     init() {
         let saved = NavidromeSettingsStore.load()
@@ -725,6 +727,13 @@ private struct NavidromeSettingsSheet: View {
                                 }
                         }
                     }
+
+                    ConnectionTestSection(
+                        isTesting: isTestingConnection,
+                        result: connectionTestResult,
+                        isDisabled: !canSave,
+                        action: testNavidromeConnection
+                    )
                 }
                 .padding(.horizontal, Theme.horizontalPadding)
                 .padding(.top, 16)
@@ -760,6 +769,21 @@ private struct NavidromeSettingsSheet: View {
         .presentationDetents([.medium, .large])
         .presentationBackground(Theme.background)
     }
+
+    private func testNavidromeConnection() {
+        guard canSave else { return }
+        isTestingConnection = true
+        connectionTestResult = nil
+        Task { @MainActor in
+            let status = await SourceConnectionMonitor.testNavidrome(
+                serverURL: trimmedServerURL,
+                username: trimmedUsername,
+                password: password
+            )
+            isTestingConnection = false
+            connectionTestResult = status == .online
+        }
+    }
 }
 
 enum JellyfinSettingsStore {
@@ -789,6 +813,8 @@ private struct JellyfinSettingsSheet: View {
     @State private var serverURL: String
     @State private var username: String
     @State private var password: String
+    @State private var isTestingConnection = false
+    @State private var connectionTestResult: Bool?
 
     init() {
         let saved = JellyfinSettingsStore.load()
@@ -875,6 +901,13 @@ private struct JellyfinSettingsSheet: View {
                                 }
                         }
                     }
+
+                    ConnectionTestSection(
+                        isTesting: isTestingConnection,
+                        result: connectionTestResult,
+                        isDisabled: !canSave,
+                        action: testJellyfinConnection
+                    )
                 }
                 .padding(.horizontal, Theme.horizontalPadding)
                 .padding(.top, 16)
@@ -909,5 +942,62 @@ private struct JellyfinSettingsSheet: View {
         .tint(Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackground(Theme.background)
+    }
+
+    private func testJellyfinConnection() {
+        guard canSave else { return }
+        isTestingConnection = true
+        connectionTestResult = nil
+        Task { @MainActor in
+            let status = await SourceConnectionMonitor.testJellyfin(
+                serverURL: trimmedServerURL,
+                username: trimmedUsername,
+                password: password
+            )
+            isTestingConnection = false
+            connectionTestResult = status == .online
+        }
+    }
+}
+
+private struct ConnectionTestSection: View {
+    let isTesting: Bool
+    let result: Bool?
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    if isTesting {
+                        ProgressView()
+                            .tint(.primary)
+                    } else {
+                        Image(systemName: "network")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    Text(isTesting ? "Testing..." : "Test Connection")
+                        .font(Theme.font(14, weight: .semibold))
+                }
+                .padding(.horizontal, 20)
+                .frame(height: 40)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .disabled(isDisabled || isTesting)
+
+            if let result {
+                HStack(spacing: 6) {
+                    Image(systemName: result ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    Text(result ? "Online" : "Offline")
+                }
+                .font(Theme.font(13, weight: .semibold))
+                .foregroundStyle(result ? Color(hex: "58D477") : Color.red)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.18), value: isTesting)
+        .animation(.easeInOut(duration: 0.18), value: result)
     }
 }
