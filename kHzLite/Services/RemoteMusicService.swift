@@ -40,7 +40,7 @@ enum RemoteMusicService {
                 URLQueryItem(name: "size", value: String(pageSize)),
                 URLQueryItem(name: "offset", value: String(offset))
             ] + metadataItems
-            guard let url = endpointURL(base: base, pathComponents: ["rest", "albumList2.view"], queryItems: query),
+            guard let url = endpointURL(base: base, pathComponents: ["rest", "getAlbumList2.view"], queryItems: query),
                   let root = await getJSON(url),
                   let body = root["subsonic-response"] as? [String: Any],
                   (body["status"] as? String)?.lowercased() == "ok" else {
@@ -221,11 +221,10 @@ enum RemoteMusicService {
                 URLQueryItem(name: "SortBy", value: "SortName"),
                 URLQueryItem(name: "SortOrder", value: "Ascending"),
                 URLQueryItem(name: "StartIndex", value: String(startIndex)),
-                URLQueryItem(name: "Limit", value: String(pageSize)),
-                URLQueryItem(name: "api_key", value: accessToken)
+                URLQueryItem(name: "Limit", value: String(pageSize))
             ]
             guard let url = endpointURL(base: base, pathComponents: ["Items"], queryItems: query),
-                  let root = await getJSON(url) else {
+                  let root = await getJSON(jellyfinRequest(url, token: accessToken)) else {
                 break
             }
             let items = root["Items"] as? [[String: Any]] ?? []
@@ -317,6 +316,14 @@ enum RemoteMusicService {
         components.path = "/" + (baseSegments + pathComponents).joined(separator: "/")
         components.queryItems = queryItems.isEmpty ? nil : queryItems
         return components.url
+    }
+
+    private static func jellyfinRequest(_ url: URL, token: String) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("MediaBrowser Token=\"\(token)\"", forHTTPHeaderField: "Authorization")
+        return request
     }
 
     private static func getJSON(_ url: URL) async -> [String: Any]? {
