@@ -491,7 +491,7 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Navidrome server settings")
 
-                HStack(spacing: 8) {
+                HStack(spacing: 14) {
                     Button(action: onOpenNavidrome) {
                         Image(systemName: "gearshape")
                             .font(.system(size: 15, weight: .semibold))
@@ -548,7 +548,7 @@ private struct SourcesDropdown: View {
                 .buttonStyle(TapOnlyButtonStyle())
                 .accessibilityLabel("Jellyfin server settings")
 
-                HStack(spacing: 8) {
+                HStack(spacing: 14) {
                     Button(action: onOpenJellyfin) {
                         Image(systemName: "gearshape")
                             .font(.system(size: 15, weight: .semibold))

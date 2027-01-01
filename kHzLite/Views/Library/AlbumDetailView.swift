@@ -365,7 +365,7 @@ struct AlbumDetailView: View {
                 Label {
                     Text(allDownloaded ? "Downloaded to Stash" : "Download to Stash")
                 } icon: {
-                    Image("StashOutlineIcon")
+                    Image("StashDownloadIcon")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()

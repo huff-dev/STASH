@@ -621,7 +621,7 @@ struct SongRow: View {
                 Label {
                     Text(isDownloadedToStash ? "Downloaded to Stash" : "Download to Stash")
                 } icon: {
-                    Image("StashOutlineIcon")
+                    Image("StashDownloadIcon")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
