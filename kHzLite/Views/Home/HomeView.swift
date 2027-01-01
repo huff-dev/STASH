@@ -58,6 +58,7 @@ private struct HomeContent: View {
             AlbumSlideshowBackground(
                 albums: slideshowAlbums,
                 index: slideshowIndex,
+                isActive: router.selectedTab == .home,
                 topInset: topInset,
                 pullDistance: pullDistance,
                 scrollOffset: scrollOffset
@@ -387,8 +388,11 @@ private struct HomeSkeletonBlock: View {
 /// Pinned full-bleed album artwork layer. It stays behind the ScrollView so the
 /// sections below scroll over and cover the image.
 private struct AlbumSlideshowBackground: View {
+    @Environment(LibraryStore.self) private var library
+
     let albums: [Album]
     let index: Int
+    let isActive: Bool
     let topInset: CGFloat
     let pullDistance: CGFloat
     let scrollOffset: CGFloat
@@ -425,12 +429,21 @@ private struct AlbumSlideshowBackground: View {
                     ZStack {
                         ForEach(Array(albums.enumerated()), id: \.element.id) { slideIndex, album in
                             if slideIndex == index {
-                                FillArtworkView(
-                                    item: album.artworkItem,
-                                    localArtworkData: album.artworkData,
-                                    localID: album.id,
-                                    localArtworkURL: album.artworkFileURL
-                                )
+                                ZStack {
+                                    FillArtworkView(
+                                        item: album.artworkItem,
+                                        localArtworkData: album.artworkData,
+                                        localID: album.id,
+                                        localArtworkURL: album.artworkFileURL
+                                    )
+                                    if isActive,
+                                       let animatedArtworkURL = library.albumAnimatedArtworkURL(for: album.id) {
+                                        AnimatedArtworkView(
+                                            url: animatedArtworkURL,
+                                            revision: library.albumAnimationRevision
+                                        )
+                                    }
+                                }
                                 .transition(.opacity)
                             }
                         }
