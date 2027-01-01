@@ -44,8 +44,6 @@ enum WebDAVBrowserUI {
         .brand-wordmark { font-size: 22px; font-weight: 800; letter-spacing: .08em; }
         .brand-divider { width: 1px; height: 24px; background: var(--border); }
         .brand-page { color: var(--muted); font-size: 15px; font-weight: 500; white-space: nowrap; }
-        .pill { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: rgba(255,255,255,.04); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
-        .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 10px rgba(255,255,255,.35); }
         .drop-zone {
             border: 1.5px dashed rgba(255,255,255,.22);
             border-radius: 24px;
@@ -89,7 +87,7 @@ enum WebDAVBrowserUI {
         @media (max-width: 560px) {
             .page { width: calc(100% - 20px); padding-top: 16px; }
             .topbar { padding-bottom: 16px; }
-            .brand-page, .pill { display: none; }
+            .brand-page { display: none; }
             .drop-zone { padding: 52px 18px; }
         }
         </style>
@@ -102,7 +100,6 @@ enum WebDAVBrowserUI {
                     <span class="brand-divider"></span>
                     <span class="brand-page">Transfer</span>
                 </div>
-                <div class="pill"><span class="pill-dot"></span>Local WebDAV</div>
             </header>
 
             <main class="drop-zone" id="dropZone">
