@@ -11,6 +11,7 @@ struct TransferView: View {
     @State private var showsCompactTitle = false
     @State private var copiedAddress = false
     @State private var copyConfirmationToken = 0
+    @State private var showsSources = false
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LibraryStore.self) private var library
@@ -21,7 +22,7 @@ struct TransferView: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
 
             ScrollView {
@@ -49,9 +50,13 @@ struct TransferView: View {
             .scrollIndicators(.hidden)
             .floatingBarInset()
             .safeAreaInset(edge: .top, spacing: 0) {
-                ScreenTopBar(title: "Transfer", showsCompactTitle: showsCompactTitle)
-                    .frame(maxWidth: .infinity)
-                    .collapsedHeaderBackground(showsCompactTitle)
+                LibraryHeaderBar(
+                    title: "Transfer",
+                    showsCompactTitle: showsCompactTitle,
+                    showsSources: $showsSources
+                )
+                .frame(maxWidth: .infinity)
+                .collapsedHeaderBackground(showsCompactTitle)
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
@@ -61,6 +66,8 @@ struct TransferView: View {
                     showsCompactTitle = collapsed
                 }
             }
+
+            LibrarySourcesMenuOverlay(isPresented: $showsSources)
         }
         .onAppear {
             refreshNetworkInfo()

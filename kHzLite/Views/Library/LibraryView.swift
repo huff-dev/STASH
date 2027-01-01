@@ -20,31 +20,8 @@ private struct LibraryHomeContent: View {
     @Environment(AppRouter.self) private var router
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
-    @Environment(\.openURL) private var openURL
     @State private var showsCompactTitle = false
     @State private var showsSources = false
-    @State private var showsAddServer = false
-    @State private var savedServers: [StashServer] = StashServer.loadAll()
-
-    private var appleMusicSourceEnabled: Binding<Bool> {
-        Binding(
-            get: { library.isAppleMusicSourceEnabled && library.accessState == .authorized },
-            set: { newValue in
-                if newValue {
-                    library.requestEnableAppleMusicSource()
-                } else {
-                    library.setAppleMusicSourceEnabled(false)
-                }
-            }
-        )
-    }
-
-    private var folderSourceEnabled: Binding<Bool> {
-        Binding(
-            get: { library.isFolderSourceEnabled },
-            set: { library.setFolderSourceEnabled($0) }
-        )
-    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -80,55 +57,7 @@ private struct LibraryHomeContent: View {
                 }
             }
 
-            if showsSources {
-                Color.black.opacity(0.001)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
-                            showsSources = false
-                        }
-                    }
-
-                SourcesDropdown(
-                    appleMusicEnabled: appleMusicSourceEnabled,
-                    folderEnabled: folderSourceEnabled,
-                    savedServers: savedServers,
-                    onOpenAppleMusic: {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
-                            showsSources = false
-                        }
-                        openMusicApp()
-                    },
-                    onOpenStashFolder: {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
-                            showsSources = false
-                        }
-                        openStashFolder()
-                    },
-                    onAddServer: {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
-                            showsSources = false
-                        }
-                        showsAddServer = true
-                    }
-                )
-                    .padding(.leading, Theme.horizontalPadding)
-                    .padding(.top, 66)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
-                    .zIndex(1)
-            }
-        }
-        .onChange(of: router.selectedTab) { _, _ in
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
-                showsSources = false
-            }
-        }
-        .sheet(isPresented: $showsAddServer) {
-            AddServerSheet { name, address in
-                savedServers.append(StashServer(name: name, address: address))
-                StashServer.saveAll(savedServers)
-            }
+            LibrarySourcesMenuOverlay(isPresented: $showsSources)
         }
         .hideSystemNavigationBar()
     }
@@ -136,46 +65,11 @@ private struct LibraryHomeContent: View {
     // MARK: Top bar (no profile photo, no search bar)
 
     private var topBar: some View {
-        ScreenTopBar(
-            leadingSystemName: "plus",
-            leadingAccessibilityLabel: showsSources ? "Close Sources" : "Music Sources",
-            leadingRotation: .degrees(showsSources ? 45 : 0),
-            onLeading: {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
-                    showsSources.toggle()
-                }
-            },
+        LibraryHeaderBar(
             title: "Library",
-            showsCompactTitle: showsCompactTitle
-        ) {
-            Menu {
-                Button {
-                    library.loadLibrary()
-                } label: {
-                    Label("Refresh Library", systemImage: "arrow.clockwise")
-                }
-                Button {
-                    openMusicApp()
-                } label: {
-                    Label("Open Apple Music", systemImage: "music.note")
-                }
-                Divider()
-                Button {
-                    player.playAll(library.songs)
-                } label: {
-                    Label("Play All Songs", systemImage: "play.fill")
-                }
-                Button {
-                    player.playAll(library.songs, shuffled: true)
-                } label: {
-                    Label("Shuffle All Songs", systemImage: "shuffle")
-                }
-            } label: {
-                CircleIconLabel(systemName: "ellipsis")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Library options")
-        }
+            showsCompactTitle: showsCompactTitle,
+            showsSources: $showsSources
+        )
     }
 
     // MARK: Library category rows
@@ -286,6 +180,147 @@ private struct LibraryHomeContent: View {
                 }
                 .padding(.horizontal, Theme.horizontalPadding)
             }
+        }
+    }
+
+}
+
+// MARK: - Shared library header controls
+
+struct LibraryHeaderBar: View {
+    @Environment(LibraryStore.self) private var library
+    @Environment(PlayerEngine.self) private var player
+    @Environment(\.openURL) private var openURL
+
+    let title: String
+    let showsCompactTitle: Bool
+    @Binding var showsSources: Bool
+
+    var body: some View {
+        ScreenTopBar(
+            leadingSystemName: "plus",
+            leadingAccessibilityLabel: showsSources ? "Close Sources" : "Music Sources",
+            leadingRotation: .degrees(showsSources ? 45 : 0),
+            onLeading: {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+                    showsSources.toggle()
+                }
+            },
+            title: title,
+            showsCompactTitle: showsCompactTitle
+        ) {
+            Menu {
+                Button {
+                    library.loadLibrary()
+                } label: {
+                    Label("Refresh Library", systemImage: "arrow.clockwise")
+                }
+                Button {
+                    openMusicApp()
+                } label: {
+                    Label("Open Apple Music", systemImage: "music.note")
+                }
+                Divider()
+                Button {
+                    player.playAll(library.songs)
+                } label: {
+                    Label("Play All Songs", systemImage: "play.fill")
+                }
+                Button {
+                    player.playAll(library.songs, shuffled: true)
+                } label: {
+                    Label("Shuffle All Songs", systemImage: "shuffle")
+                }
+            } label: {
+                CircleIconLabel(systemName: "ellipsis")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Library options")
+        }
+    }
+
+    private func openMusicApp() {
+        if let url = URL(string: "music://") {
+            openURL(url)
+        }
+    }
+}
+
+struct LibrarySourcesMenuOverlay: View {
+    @Environment(AppRouter.self) private var router
+    @Environment(LibraryStore.self) private var library
+    @Environment(\.openURL) private var openURL
+    @Binding var isPresented: Bool
+    @State private var showsAddServer = false
+    @State private var savedServers: [StashServer] = StashServer.loadAll()
+
+    private var appleMusicSourceEnabled: Binding<Bool> {
+        Binding(
+            get: { library.isAppleMusicSourceEnabled && library.accessState == .authorized },
+            set: { newValue in
+                if newValue {
+                    library.requestEnableAppleMusicSource()
+                } else {
+                    library.setAppleMusicSourceEnabled(false)
+                }
+            }
+        )
+    }
+
+    private var folderSourceEnabled: Binding<Bool> {
+        Binding(
+            get: { library.isFolderSourceEnabled },
+            set: { library.setFolderSourceEnabled($0) }
+        )
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if isPresented {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        closeSources()
+                    }
+
+                SourcesDropdown(
+                    appleMusicEnabled: appleMusicSourceEnabled,
+                    folderEnabled: folderSourceEnabled,
+                    savedServers: savedServers,
+                    onOpenAppleMusic: {
+                        closeSources()
+                        openMusicApp()
+                    },
+                    onOpenStashFolder: {
+                        closeSources()
+                        openStashFolder()
+                    },
+                    onAddServer: {
+                        closeSources()
+                        showsAddServer = true
+                    }
+                )
+                .padding(.leading, Theme.horizontalPadding)
+                .padding(.top, 66)
+                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
+                .zIndex(1)
+            }
+        }
+        .onChange(of: router.selectedTab) { _, _ in
+            closeSources()
+        }
+        .sheet(isPresented: $showsAddServer) {
+            AddServerSheet { name, address in
+                savedServers.append(StashServer(name: name, address: address))
+                StashServer.saveAll(savedServers)
+            }
+        }
+    }
+
+    private func closeSources() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+            isPresented = false
         }
     }
 

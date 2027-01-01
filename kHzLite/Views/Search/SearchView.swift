@@ -24,6 +24,7 @@ private struct SearchContent: View {
     @State private var query = ""
     @State private var scope: SearchScope = .all
     @State private var showsCompactTitle = false
+    @State private var showsSources = false
     @FocusState private var isSearchFocused: Bool
 
     enum SearchScope: String, CaseIterable, Identifiable {
@@ -73,7 +74,7 @@ private struct SearchContent: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
 
             ScrollView {
@@ -99,9 +100,13 @@ private struct SearchContent: View {
             .scrollDismissesKeyboard(.interactively)
             .floatingBarInset()
             .safeAreaInset(edge: .top, spacing: 0) {
-                ScreenTopBar(title: "Search", showsCompactTitle: showsCompactTitle)
-                    .frame(maxWidth: .infinity)
-                    .collapsedHeaderBackground(showsCompactTitle)
+                LibraryHeaderBar(
+                    title: "Search",
+                    showsCompactTitle: showsCompactTitle,
+                    showsSources: $showsSources
+                )
+                .frame(maxWidth: .infinity)
+                .collapsedHeaderBackground(showsCompactTitle)
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
@@ -111,6 +116,8 @@ private struct SearchContent: View {
                     showsCompactTitle = collapsed
                 }
             }
+
+            LibrarySourcesMenuOverlay(isPresented: $showsSources)
         }
         .hideSystemNavigationBar()
         .task(id: router.searchFocusRequest) {
