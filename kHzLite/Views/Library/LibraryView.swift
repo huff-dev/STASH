@@ -90,7 +90,19 @@ private struct LibraryHomeContent: View {
 
                 SourcesDropdown(
                     appleMusicEnabled: appleMusicSourceEnabled,
-                    folderEnabled: folderSourceEnabled
+                    folderEnabled: folderSourceEnabled,
+                    onOpenAppleMusic: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+                            showsSources = false
+                        }
+                        openMusicApp()
+                    },
+                    onOpenStashFolder: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+                            showsSources = false
+                        }
+                        openStashFolder()
+                    }
                 )
                     .padding(.leading, Theme.horizontalPadding)
                     .padding(.top, 66)
@@ -267,6 +279,26 @@ private struct LibraryHomeContent: View {
             openURL(url)
         }
     }
+
+    private func openStashFolder() {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return
+        }
+        let path = documents.standardizedFileURL.path
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        let filesRootURL = URL(string: "shareddocuments://")
+        if let folderURL = URL(string: "shareddocuments://\(encoded)") {
+            UIApplication.shared.open(folderURL, options: [:]) { success in
+                if !success, let filesRootURL {
+                    DispatchQueue.main.async {
+                        UIApplication.shared.open(filesRootURL)
+                    }
+                }
+            }
+        } else if let filesRootURL {
+            UIApplication.shared.open(filesRootURL)
+        }
+    }
 }
 
 // MARK: - Music sources dropdown
@@ -274,24 +306,33 @@ private struct LibraryHomeContent: View {
 private struct SourcesDropdown: View {
     @Binding var appleMusicEnabled: Bool
     @Binding var folderEnabled: Bool
+    let onOpenAppleMusic: () -> Void
+    let onOpenStashFolder: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                AppleMusicSourceIcon()
+                Button(action: onOpenAppleMusic) {
+                    HStack(spacing: 12) {
+                        AppleMusicSourceIcon()
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Apple Music")
-                        .font(Theme.font(16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text("Library")
-                        .font(Theme.font(12, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Apple Music")
+                                .font(Theme.font(16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text("Library")
+                                .font(Theme.font(12, weight: .regular))
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 8)
+                    }
+                    .contentShape(Rectangle())
                 }
-
-                Spacer(minLength: 8)
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel("Open Apple Music")
 
                 Toggle("Apple Music", isOn: $appleMusicEnabled)
                     .labelsHidden()
@@ -305,25 +346,32 @@ private struct SourcesDropdown: View {
                 .padding(.horizontal, 14)
 
             HStack(spacing: 12) {
-                Image("LaunchIcon")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityHidden(true)
+                Button(action: onOpenStashFolder) {
+                    HStack(spacing: 12) {
+                        Image("LaunchIcon")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Stash Folder")
-                        .font(Theme.font(16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text("On My iPhone")
-                        .font(Theme.font(12, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Stash Folder")
+                                .font(Theme.font(16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text("On My iPhone")
+                                .font(Theme.font(12, weight: .regular))
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 8)
+                    }
+                    .contentShape(Rectangle())
                 }
-
-                Spacer(minLength: 8)
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel("Open Stash Folder in Files")
 
                 Toggle("Stash Folder", isOn: $folderEnabled)
                     .labelsHidden()
