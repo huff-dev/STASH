@@ -444,11 +444,16 @@ private struct SourcesDropdown: View {
             HStack(spacing: 12) {
                 Button(action: onOpenNavidrome) {
                     HStack(spacing: 12) {
-                        Image("NavidromeIcon")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 44, height: 44)
-                            .accessibilityHidden(true)
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(hex: "FFFFFF"))
+                            Image("NavidromeIcon")
+                                .resizable()
+                                .scaledToFit()
+                                .padding(5)
+                        }
+                        .frame(width: 44, height: 44)
+                        .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Navidrome")
@@ -482,11 +487,16 @@ private struct SourcesDropdown: View {
             HStack(spacing: 12) {
                 Button(action: onOpenJellyfin) {
                     HStack(spacing: 12) {
-                        Image("JellyfinIcon")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 44, height: 44)
-                            .accessibilityHidden(true)
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(hex: "000B25"))
+                            Image("JellyfinIcon")
+                                .resizable()
+                                .scaledToFit()
+                                .padding(7)
+                        }
+                        .frame(width: 44, height: 44)
+                        .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Jellyfin")
