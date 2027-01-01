@@ -369,7 +369,7 @@ struct AlbumDetailView: View {
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 12, height: 12)
+                        .frame(width: 10, height: 10)
                 }
             }
             .disabled(allDownloaded)
