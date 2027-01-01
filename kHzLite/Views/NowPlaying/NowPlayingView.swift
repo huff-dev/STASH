@@ -255,17 +255,13 @@ struct NowPlayingView: View {
             Button {
                 player.togglePlayPause()
             } label: {
-                ZStack {
-                    Image(systemName: "pause.fill")
-                        .opacity(player.isPlaying ? 1 : 0)
-                    Image(systemName: "play.fill")
-                        .opacity(player.isPlaying ? 0 : 1)
-                }
-                .font(.system(size: 46, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 52)
-                .contentShape(Rectangle())
-                .animation(.easeOut(duration: 0.12), value: player.isPlaying)
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 46, weight: .bold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 64, height: 52)
+                    .contentShape(Rectangle())
+                    .animation(.bouncy(duration: 0.32, extraBounce: 0.12), value: player.isPlaying)
             }
             .buttonStyle(TapOnlyButtonStyle())
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
