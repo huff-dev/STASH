@@ -195,6 +195,7 @@ enum RemoteMusicService {
         authRequest.timeoutInterval = 15
         authRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         authRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        authRequest.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         authRequest.setValue(
             "MediaBrowser Client=\"Stash\", Device=\"iPhone\", DeviceId=\"stash-ios\", Version=\"1.0\"",
             forHTTPHeaderField: "Authorization"
@@ -322,6 +323,7 @@ enum RemoteMusicService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("MediaBrowser Token=\"\(token)\"", forHTTPHeaderField: "Authorization")
         return request
     }
@@ -330,6 +332,7 @@ enum RemoteMusicService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         return await getJSON(request)
     }
 

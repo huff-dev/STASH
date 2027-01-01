@@ -152,8 +152,13 @@ final class ArtworkLoader: @unchecked Sendable {
                     continuation.resume(returning: decoded)
                     return
                 }
-                guard let data = try? Data(contentsOf: url),
-                      let source = UIImage(data: data) else {
+                let data: Data?
+                if url.isFileURL {
+                    data = try? Data(contentsOf: url)
+                } else {
+                    data = self.remoteData(from: url)
+                }
+                guard let data, let source = UIImage(data: data) else {
                     continuation.resume(returning: nil)
                     return
                 }
@@ -177,6 +182,23 @@ final class ArtworkLoader: @unchecked Sendable {
                 continuation.resume(returning: decoded)
             }
         }
+    }
+
+    private func remoteData(from url: URL) -> Data? {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: Data?
+        let task = URLSession.shared.dataTask(with: request) { data, response, _ in
+            if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                result = data
+            }
+            semaphore.signal()
+        }
+        task.resume()
+        _ = semaphore.wait(timeout: .now() + 22)
+        return result
     }
 
     /// Decodes and downsamples artwork embedded in an app-folder audio file.

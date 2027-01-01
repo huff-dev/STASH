@@ -855,7 +855,15 @@ final class PlayerEngine {
             return
         }
 
-        let item = AVPlayerItem(url: url)
+        let item: AVPlayerItem
+        if url.isFileURL {
+            item = AVPlayerItem(url: url)
+        } else {
+            let asset = AVURLAsset(url: url, options: [
+                "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "Stash/1.0"]
+            ])
+            item = AVPlayerItem(asset: asset)
+        }
         localPlayer.replaceCurrentItem(with: item)
         lyricElapsed = clampedPlaybackTime(resumePosition)
         localSeekTarget = nil

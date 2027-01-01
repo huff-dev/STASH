@@ -143,6 +143,7 @@ final class SourceConnectionMonitor {
         var request = URLRequest(url: url)
         request.timeoutInterval = 6
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -168,6 +169,7 @@ final class SourceConnectionMonitor {
         var infoRequest = URLRequest(url: infoURL)
         infoRequest.timeoutInterval = 6
         infoRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        infoRequest.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: infoRequest)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
@@ -187,6 +189,7 @@ final class SourceConnectionMonitor {
         authRequest.timeoutInterval = 6
         authRequest.setValue("application/json", forHTTPHeaderField: "Accept")
         authRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        authRequest.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
         authRequest.setValue(
             "MediaBrowser Client=\"Stash\", Device=\"iPhone\", DeviceId=\"stash-ios\", Version=\"1.0\"",
             forHTTPHeaderField: "Authorization"
