@@ -339,6 +339,12 @@ private struct SyncedLyricsView: View {
 
     @State private var activeLineIndex: Int?
     @State private var clockState = LyricClockState()
+    @State private var followPlayback = true
+    @State private var hasPendingResume = false
+    @State private var scrollRequest = 0
+    @State private var resumeTask: Task<Void, Never>?
+
+    private static let autoResumeDelay: UInt64 = 2_500_000_000
 
     init(lyrics: String) {
         self.timeline = LyricsTimeline(lyrics: lyrics)
@@ -377,6 +383,24 @@ private struct SyncedLyricsView: View {
                         endPoint: .bottom
                     )
                 }
+                .onScrollPhaseChange { _, newPhase in
+                    switch newPhase {
+                    case .tracking, .interacting, .decelerating:
+                        followPlayback = false
+                        hasPendingResume = true
+                        resumeTask?.cancel()
+                        resumeTask = nil
+                    case .idle:
+                        if hasPendingResume {
+                            hasPendingResume = false
+                            scheduleAutoResume()
+                        }
+                    case .animating:
+                        break
+                    @unknown default:
+                        break
+                    }
+                }
                 .onAppear {
                     player.refreshPlaybackClock()
                     updateActiveLine(animated: false)
@@ -386,14 +410,24 @@ private struct SyncedLyricsView: View {
                         }
                     }
                 }
+                .onDisappear {
+                    resumeTask?.cancel()
+                    resumeTask = nil
+                }
                 .onChange(of: activeLineIndex) { _, newValue in
-                    guard let newValue else { return }
+                    guard followPlayback, let newValue else { return }
                     if clockState.animateNextScroll {
                         withAnimation(.easeInOut(duration: 0.35)) {
                             scrollProxy.scrollTo(newValue, anchor: .center)
                         }
                     } else {
                         scrollProxy.scrollTo(newValue, anchor: .center)
+                    }
+                }
+                .onChange(of: scrollRequest) { _, _ in
+                    guard followPlayback, let target = activeLineIndex ?? timeline.lines.first?.id else { return }
+                    withAnimation(.easeInOut(duration: 0.4)) {
+                        scrollProxy.scrollTo(target, anchor: .center)
                     }
                 }
                 .onChange(of: player.lyricElapsed) { _, _ in
@@ -413,6 +447,16 @@ private struct SyncedLyricsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func scheduleAutoResume() {
+        resumeTask?.cancel()
+        resumeTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: Self.autoResumeDelay)
+            guard !Task.isCancelled else { return }
+            followPlayback = true
+            scrollRequest += 1
+        }
     }
 
     private func updateActiveLine(animated: Bool) {
