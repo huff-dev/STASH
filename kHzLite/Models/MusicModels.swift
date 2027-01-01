@@ -76,6 +76,8 @@ struct Song: Identifiable, Hashable {
     let duration: TimeInterval
     let isLossless: Bool
     let losslessQuality: String?
+    let audioFormat: String?
+    let audioBitrateKbps: Int?
     let isExplicit: Bool
     let genre: String
     let dateAdded: Date
@@ -115,6 +117,8 @@ struct Song: Identifiable, Hashable {
         self.duration = max(mediaItem.playbackDuration, 0)
         self.isLossless = false
         self.losslessQuality = nil
+        self.audioFormat = nil
+        self.audioBitrateKbps = nil
         self.isExplicit = mediaItem.isExplicitItem
         self.genre = displayString(mediaItem.genre, fallback: "Music")
         self.dateAdded = mediaItem.dateAdded
@@ -173,6 +177,9 @@ struct Song: Identifiable, Hashable {
         self.duration = max(duration, 0)
         self.isLossless = isLossless
         self.losslessQuality = losslessQuality
+        let fileExtension = localFileURL.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.audioFormat = fileExtension.isEmpty ? nil : fileExtension.uppercased()
+        self.audioBitrateKbps = nil
         self.isExplicit = isExplicit
         self.genre = displayString(genre, fallback: "Music")
         self.dateAdded = dateAdded
@@ -193,6 +200,10 @@ struct Song: Identifiable, Hashable {
         discNumber: Int = 0,
         genre: String? = nil,
         year: Int? = nil,
+        isLossless: Bool = false,
+        losslessQuality: String? = nil,
+        audioFormat: String? = nil,
+        audioBitrateKbps: Int? = nil,
         isExplicit: Bool = false,
         dateAdded: Date = Date(),
         streamURL: URL?,
@@ -220,8 +231,10 @@ struct Song: Identifiable, Hashable {
         self.trackNumber = trackNumber
         self.discNumber = discNumber
         self.duration = max(duration, 0)
-        self.isLossless = false
-        self.losslessQuality = nil
+        self.isLossless = isLossless
+        self.losslessQuality = losslessQuality
+        self.audioFormat = audioFormat
+        self.audioBitrateKbps = audioBitrateKbps
         self.isExplicit = isExplicit
         self.genre = displayString(genre, fallback: "Music")
         self.dateAdded = dateAdded

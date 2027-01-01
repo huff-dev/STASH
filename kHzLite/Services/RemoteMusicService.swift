@@ -169,6 +169,17 @@ enum RemoteMusicService {
             } else {
                 remoteFilename = nil
             }
+            let rawFormat = suffix
+                ?? pathFilename.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0).pathExtension }
+                ?? stringValue(raw["contentType"])
+            let audioInfo = audioMetadata(
+                rawFormat: rawFormat,
+                contentType: stringValue(raw["contentType"]),
+                bitDepth: intValue(raw["bitDepth"]) ?? intValue(raw["bitsPerSample"]),
+                sampleRate: doubleValue(raw["samplingRate"]).map { Int($0.rounded()) }
+                    ?? doubleValue(raw["sampleRate"]).map { Int($0.rounded()) },
+                bitRateKbps: intValue(raw["bitRate"])
+            )
             songs.append(Song(
                 remoteSource: .navidrome,
                 remoteSongID: songID,
@@ -181,6 +192,10 @@ enum RemoteMusicService {
                 discNumber: disc ?? 0,
                 genre: genre,
                 year: year,
+                isLossless: audioInfo.isLossless,
+                losslessQuality: audioInfo.quality,
+                audioFormat: audioInfo.format,
+                audioBitrateKbps: audioInfo.bitrateKbps,
                 dateAdded: dateAdded,
                 streamURL: streamURL,
                 artworkURL: artworkURL,
@@ -230,7 +245,7 @@ enum RemoteMusicService {
                 URLQueryItem(name: "UserId", value: userID),
                 URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
                 URLQueryItem(name: "Recursive", value: "true"),
-                URLQueryItem(name: "Fields", value: "AudioInfo,Genres,DateCreated,AlbumId,Album,AlbumArtist,Artists,IndexNumber,ParentIndexNumber,ProductionYear"),
+                URLQueryItem(name: "Fields", value: "AudioInfo,MediaSources,MediaStreams,Genres,DateCreated,AlbumId,Album,AlbumArtist,Artists,IndexNumber,ParentIndexNumber,ProductionYear"),
                 URLQueryItem(name: "SortBy", value: "SortName"),
                 URLQueryItem(name: "SortOrder", value: "Ascending"),
                 URLQueryItem(name: "StartIndex", value: String(startIndex)),
@@ -292,14 +307,36 @@ enum RemoteMusicService {
             let remoteAlbumID = albumID?.isEmpty == false
                 ? albumID!
                 : "\(albumName)|\(artist)"
-            let container = stringValue(raw["Container"])?
+            let mediaSources = raw["MediaSources"] as? [[String: Any]] ?? []
+            let mediaSource = mediaSources.first
+            let mediaStreams = (mediaSource?["MediaStreams"] as? [[String: Any]])
+                ?? (raw["MediaStreams"] as? [[String: Any]])
+                ?? []
+            let audioStream = mediaStreams.first {
+                stringValue($0["Type"])?.lowercased() == "audio"
+            } ?? mediaStreams.first
+            let rawContainer = stringValue(raw["Container"]) ?? stringValue(mediaSource?["Container"])
+            let container = rawContainer?
                 .split(separator: ",")
                 .first
                 .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
             let remoteFilename = (container?.isEmpty == false)
                 ? "\(artist) - \(title).\(container!)"
                 : nil
-
+            let sampleRate = intValue(audioStream?["SampleRate"])
+                ?? intValue(mediaSource?["SampleRate"])
+            let bitDepth = intValue(audioStream?["BitDepth"])
+                ?? intValue(mediaSource?["BitDepth"])
+            let bitRate = intValue(audioStream?["BitRate"])
+                ?? intValue(mediaSource?["Bitrate"])
+                ?? intValue(raw["Bitrate"])
+            let audioInfo = audioMetadata(
+                rawFormat: stringValue(audioStream?["Codec"]) ?? container,
+                contentType: stringValue(mediaSource?["ContentType"]),
+                bitDepth: bitDepth,
+                sampleRate: sampleRate,
+                bitRateKbps: bitRate
+            )
             songs.append(Song(
                 remoteSource: .jellyfin,
                 remoteSongID: songID,
@@ -312,6 +349,10 @@ enum RemoteMusicService {
                 discNumber: disc ?? 0,
                 genre: genre,
                 year: year,
+                isLossless: audioInfo.isLossless,
+                losslessQuality: audioInfo.quality,
+                audioFormat: audioInfo.format,
+                audioBitrateKbps: audioInfo.bitrateKbps,
                 dateAdded: dateAdded,
                 streamURL: streamURL,
                 artworkURL: artworkURL,
@@ -319,6 +360,94 @@ enum RemoteMusicService {
             ))
         }
         return songs
+    }
+
+    // MARK: Audio metadata
+
+    private struct AudioMetadata {
+        let isLossless: Bool
+        let quality: String?
+        let format: String?
+        let bitrateKbps: Int?
+    }
+
+    private static let losslessFormats: Set<String> = [
+        "FLAC", "ALAC", "WAV", "AIFF", "PCM", "DSD", "DSF", "DFF",
+        "APE", "WV", "TTA", "MLP", "TRUEHD", "WMALOSSLESS"
+    ]
+
+    private static func audioMetadata(
+        rawFormat: String?,
+        contentType: String?,
+        bitDepth: Int?,
+        sampleRate: Int?,
+        bitRateKbps: Int?
+    ) -> AudioMetadata {
+        let format = normalizedAudioFormat(rawFormat) ?? normalizedAudioFormat(contentType)
+        let normalizedBitDepth = bitDepth.flatMap { $0 > 0 ? $0 : nil }
+        let rawSampleRate = sampleRate.flatMap { $0 > 0 ? $0 : nil }
+        let normalizedSampleRate = rawSampleRate.map { $0 < 1000 ? $0 * 1000 : $0 }
+        let isLossless = format.map(losslessFormats.contains) ?? false
+        let normalizedBitrate = bitRateKbps.flatMap { value -> Int? in
+            guard value > 0 else { return nil }
+            return value > 10_000 ? Int((Double(value) / 1000.0).rounded()) : value
+        }
+
+        let quality: String?
+        if isLossless {
+            var parts: [String] = []
+            if let format {
+                parts.append(format)
+            }
+            if let normalizedBitDepth, let normalizedSampleRate {
+                let khz = Double(normalizedSampleRate) / 1000.0
+                let rateText = abs(khz - khz.rounded()) < 0.05
+                    ? String(format: "%.0f kHz", khz)
+                    : String(format: "%.1f kHz", khz)
+                parts.append("\(normalizedBitDepth)-bit/\(rateText)")
+            }
+            quality = parts.isEmpty ? nil : parts.joined(separator: " · ")
+        } else {
+            quality = nil
+        }
+
+        return AudioMetadata(
+            isLossless: isLossless,
+            quality: quality,
+            format: format,
+            bitrateKbps: normalizedBitrate
+        )
+    }
+
+    private static func normalizedAudioFormat(_ raw: String?) -> String? {
+        guard var value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return nil
+        }
+        value = value.lowercased()
+        if let slash = value.lastIndex(of: "/") {
+            value = String(value[value.index(after: slash)...])
+        }
+        if value.hasPrefix("x-") {
+            value.removeFirst(2)
+        }
+        if value.hasPrefix("pcm") { return "PCM" }
+        switch value {
+        case "mp3", "mpeg": return "MP3"
+        case "m4a", "mp4": return "M4A"
+        case "ogg", "vorbis": return "OGG"
+        case "wav", "wave": return "WAV"
+        case "aif", "aiff", "aifc": return "AIFF"
+        case "flac": return "FLAC"
+        case "alac": return "ALAC"
+        case "aac": return "AAC"
+        case "opus": return "OPUS"
+        case "dsf": return "DSF"
+        case "dff": return "DFF"
+        case "wma": return "WMA"
+        case "wv": return "WV"
+        case "tta": return "TTA"
+        default: return value.uppercased()
+        }
     }
 
     // MARK: Helpers

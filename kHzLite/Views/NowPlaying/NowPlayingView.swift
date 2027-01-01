@@ -123,7 +123,9 @@ struct NowPlayingView: View {
             NowPlayingProgressSection(
                 source: song.source,
                 isLossless: song.isLossless,
-                losslessQuality: song.losslessQuality
+                losslessQuality: song.losslessQuality,
+                audioFormat: song.audioFormat,
+                audioBitrateKbps: song.audioBitrateKbps
             )
                 .id(song.id)
 
@@ -530,6 +532,8 @@ private struct NowPlayingProgressSection: View {
     let source: SongSource
     let isLossless: Bool
     let losslessQuality: String?
+    let audioFormat: String?
+    let audioBitrateKbps: Int?
 
     @State private var isScrubbing = false
     @State private var scrubTime: TimeInterval = 0
@@ -583,24 +587,55 @@ private struct NowPlayingProgressSection: View {
                         LosslessBadge()
 
                         if let quality = losslessQuality, !quality.isEmpty {
-                            Circle()
-                                .fill(Color.white.opacity(0.55))
-                                .frame(width: 3, height: 3)
+                            if let format = audioFormat,
+                               !format.isEmpty,
+                               !quality.localizedCaseInsensitiveContains(format) {
+                                audioInfoDot
+                                audioInfoText(format)
+                                audioInfoDot
+                            } else {
+                                audioInfoDot
+                            }
 
-                            Text(quality)
-                                .font(Theme.font(12, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(0.78))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                            audioInfoText(quality)
+                        } else if let format = audioFormat, !format.isEmpty {
+                            audioInfoDot
+                            audioInfoText(format)
                         }
                     }
-                } else if source.isRemoteServer {
-                    ServerSourceBadge(source: source)
+                } else if source.isRemoteServer, let description = lossyAudioDescription {
+                    audioInfoText(description)
                 }
             }
             .frame(height: 28)
             .padding(.horizontal, 28)
             .padding(.top, 7)
         }
+    }
+
+    private var audioInfoDot: some View {
+        Circle()
+            .fill(Color.white.opacity(0.55))
+            .frame(width: 3, height: 3)
+    }
+
+    private func audioInfoText(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.font(12, weight: .semibold))
+            .foregroundStyle(Color.white.opacity(0.78))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    private var lossyAudioDescription: String? {
+        guard !isLossless else { return nil }
+        var parts: [String] = []
+        if let format = audioFormat?.trimmingCharacters(in: .whitespacesAndNewlines), !format.isEmpty {
+            parts.append(format)
+        }
+        if let bitrate = audioBitrateKbps, bitrate > 0 {
+            parts.append("\(bitrate) kbps")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
