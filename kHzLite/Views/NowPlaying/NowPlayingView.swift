@@ -425,8 +425,14 @@ struct NowPlayingView: View {
             Label("Go to Album", systemImage: "square.stack")
         }
         Divider()
-        ShareLink(item: "\(song.title) — \(song.artistName) on Stash") {
-            Label("Share Song", systemImage: "square.and.arrow.up")
+        if let fileURL = song.fileURL {
+            ShareLink(item: fileURL) {
+                Label("Share Song", systemImage: "square.and.arrow.up")
+            }
+        } else {
+            ShareLink(item: "\(song.title) — \(song.artistName) on Stash") {
+                Label("Share Song", systemImage: "square.and.arrow.up")
+            }
         }
     }
 
