@@ -41,8 +41,6 @@ struct ArtistDetailView: View {
                         if !artist.albums.isEmpty {
                             albumsSection(artist)
                         }
-
-                        footer(artist)
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -139,22 +137,6 @@ struct ArtistDetailView: View {
             }
         }
         .padding(.top, 26)
-    }
-
-    private func footer(_ artist: Artist) -> some View {
-        FooterInfoRow(
-            title: "From your library",
-            message: "Stats and top songs are calculated from the tracks in your own library."
-        ) {
-            Image("AppleMusicIcon")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(Theme.secondaryText)
-        }
-        .padding(.horizontal, Theme.horizontalPadding)
-        .padding(.top, 26)
-        .padding(.bottom, 32)
     }
 
     @ViewBuilder
