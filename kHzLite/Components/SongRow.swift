@@ -255,17 +255,15 @@ struct SongRow: View {
         HStack(spacing: 10) {
             if isSelectionMode {
                 Button(action: onToggleSelection) {
+                    let boxTint = isSelected
+                        ? Theme.accent.opacity(0.76)
+                        : (isSelectable ? Theme.secondaryText.opacity(0.72) : Theme.tertiaryText)
                     ZStack {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isSelected ? Theme.accent : Color.clear)
+                            .fill(isSelected ? boxTint : Color.clear)
                             .frame(width: 22, height: 22)
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(
-                                isSelected
-                                    ? Theme.accent
-                                    : (isSelectable ? Theme.secondaryText : Theme.tertiaryText),
-                                lineWidth: 1.7
-                            )
+                            .strokeBorder(boxTint, lineWidth: 1.7)
                             .frame(width: 22, height: 22)
                         if isSelected {
                             Image(systemName: "checkmark")
