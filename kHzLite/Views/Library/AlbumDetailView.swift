@@ -308,22 +308,14 @@ struct AlbumDetailView: View {
                     title: "From your Navidrome server",
                     message: "This album is streamed from your Navidrome library."
                 ) {
-                    Image("NavidromeOutlineIcon")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(Theme.secondaryText)
+                    FooterServerIcon(assetName: "NavidromeOutlineIcon", inset: 6)
                 }
             case .jellyfin:
                 FooterInfoRow(
                     title: "From your Jellyfin server",
                     message: "This album is streamed from your Jellyfin library."
                 ) {
-                    Image("JellyfinIcon")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(Theme.secondaryText)
+                    FooterServerIcon(assetName: "JellyfinIcon", inset: 5)
                 }
             }
         }

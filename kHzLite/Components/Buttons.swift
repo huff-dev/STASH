@@ -396,6 +396,28 @@ struct MissingContentView: View {
     }
 }
 
+/// Monochrome server icon inside a rounded border matching the Apple Music/Stash
+/// footer icon assets.
+struct FooterServerIcon: View {
+    let assetName: String
+    var inset: CGFloat = 6
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Theme.secondaryText, lineWidth: 1)
+            Image(assetName)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(Theme.secondaryText)
+                .padding(inset)
+        }
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Footer block with an icon spanning two rows of text on its right.
 struct FooterInfoRow<Icon: View>: View {
     let title: String
