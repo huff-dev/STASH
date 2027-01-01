@@ -133,8 +133,10 @@ struct ArtistDetailView: View {
                         .buttonStyle(PressableButtonStyle())
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
         .padding(.top, 26)
     }

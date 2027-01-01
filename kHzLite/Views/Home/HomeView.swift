@@ -277,8 +277,10 @@ private struct HomeContent: View {
                         }
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
@@ -326,8 +328,10 @@ private struct HomeContent: View {
                         }
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
@@ -369,8 +373,10 @@ private struct HomeContent: View {
                         }
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 }

@@ -89,6 +89,7 @@ struct TransferView: View {
                         )
                     )
                     .labelsHidden()
+                    .tint(Color(hex: "58D477"))
                 }
 
                 if let errorMessage = server.errorMessage, !errorMessage.isEmpty {

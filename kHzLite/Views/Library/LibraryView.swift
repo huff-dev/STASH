@@ -236,8 +236,10 @@ private struct LibraryHomeContent: View {
                         }
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
@@ -269,8 +271,10 @@ private struct LibraryHomeContent: View {
                         .buttonStyle(PressableButtonStyle())
                     }
                 }
-                .padding(.horizontal, Theme.horizontalPadding)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, Theme.horizontalPadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         }
     }
 
