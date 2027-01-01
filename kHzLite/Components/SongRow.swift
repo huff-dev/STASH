@@ -169,24 +169,30 @@ struct ServerSourceBadge: View {
     var height: CGFloat = 20
 
     var body: some View {
+        let isNavidrome = source == .navidrome
+        let backgroundColor = isNavidrome ? Color(hex: "FFFFFF") : Color(hex: "000B25")
+        let foregroundColor = isNavidrome ? Color.black : Color.white
         HStack(spacing: height * 0.2) {
-            Image(source == .navidrome ? "NavidromeIcon" : "JellyfinIcon")
+            Image(isNavidrome ? "NavidromeIcon" : "JellyfinIcon")
                 .resizable()
                 .scaledToFit()
                 .frame(width: height * 0.7, height: height * 0.7)
             Text(source.displayName)
                 .font(.system(size: max(7, height * 0.42), weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(foregroundColor)
                 .lineLimit(1)
         }
         .padding(.horizontal, height * 0.28)
         .frame(height: height)
         .background {
             RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
-                .fill(Color.black.opacity(0.92))
+                .fill(backgroundColor)
                 .overlay {
                     RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                        .strokeBorder(
+                            isNavidrome ? Color.black.opacity(0.10) : Color.white.opacity(0.16),
+                            lineWidth: 0.5
+                        )
                 }
                 .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
         }
