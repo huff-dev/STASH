@@ -336,11 +336,11 @@ struct SongRow: View {
             )
                 .frame(width: 46, height: 46)
 
-            if isActive {
+            if isActive && !isPlaying {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.black.opacity(0.42))
                     .frame(width: 46, height: 46)
-                Image(systemName: isPlaying ? "waveform" : "play.fill")
+                Image(systemName: "play.fill")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
             }
