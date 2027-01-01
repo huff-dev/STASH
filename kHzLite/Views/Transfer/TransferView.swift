@@ -29,6 +29,13 @@ struct TransferView: View {
                     ScreenTitle(text: "Transfer")
                         .collapsingLargeTitle(showsCompactTitle)
 
+                    Text("Transfer songs and folders wirelessly from your laptop to Stash over the same Wi-Fi network.")
+                        .font(Theme.font(12, weight: .regular))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Theme.horizontalPadding)
+                        .padding(.bottom, 18)
+
                     serverSection
 
                     recentTransfersSection
