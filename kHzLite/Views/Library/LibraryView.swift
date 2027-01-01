@@ -253,6 +253,7 @@ struct LibrarySourcesMenuOverlay: View {
     @Binding var isPresented: Bool
     @State private var showsNavidromeSettings = false
     @State private var showsJellyfinSettings = false
+    @State private var showsStashFolderBrowser = false
 
     private var appleMusicSourceEnabled: Binding<Bool> {
         Binding(
@@ -293,7 +294,7 @@ struct LibrarySourcesMenuOverlay: View {
                     },
                     onOpenStashFolder: {
                         closeSources()
-                        openStashFolder()
+                        showsStashFolderBrowser = true
                     },
                     onOpenNavidrome: {
                         closeSources()
@@ -319,6 +320,14 @@ struct LibrarySourcesMenuOverlay: View {
         .sheet(isPresented: $showsJellyfinSettings) {
             JellyfinSettingsSheet()
         }
+        .sheet(isPresented: $showsStashFolderBrowser) {
+            if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                DocumentFolderBrowser(directoryURL: documents) {
+                    showsStashFolderBrowser = false
+                }
+                .ignoresSafeArea()
+            }
+        }
     }
 
     private func closeSources() {
@@ -333,25 +342,6 @@ struct LibrarySourcesMenuOverlay: View {
         }
     }
 
-    private func openStashFolder() {
-        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return
-        }
-        let path = documents.standardizedFileURL.path
-        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
-        let filesRootURL = URL(string: "shareddocuments://")
-        if let folderURL = URL(string: "shareddocuments://\(encoded)") {
-            UIApplication.shared.open(folderURL, options: [:]) { success in
-                if !success, let filesRootURL {
-                    DispatchQueue.main.async {
-                        UIApplication.shared.open(filesRootURL)
-                    }
-                }
-            }
-        } else if let filesRootURL {
-            UIApplication.shared.open(filesRootURL)
-        }
-    }
 }
 
 // MARK: - Music sources dropdown
@@ -719,6 +709,12 @@ private struct NavidromeSettingsSheet: View {
                                 .overlay(alignment: .bottom) {
                                     Divider().overlay(Theme.separator)
                                 }
+                            if trimmedServerURL.lowercased().hasPrefix("http://") {
+                                Text("HTTP sends credentials unencrypted. Use HTTPS when possible.")
+                                    .font(Theme.font(11, weight: .regular))
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -893,6 +889,12 @@ private struct JellyfinSettingsSheet: View {
                                 .overlay(alignment: .bottom) {
                                     Divider().overlay(Theme.separator)
                                 }
+                            if trimmedServerURL.lowercased().hasPrefix("http://") {
+                                Text("HTTP sends credentials unencrypted. Use HTTPS when possible.")
+                                    .font(Theme.font(11, weight: .regular))
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
 
                         VStack(alignment: .leading, spacing: 6) {

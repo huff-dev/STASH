@@ -61,6 +61,7 @@ def main() -> None:
 
     swift_rel = [p.relative_to(SOURCE_ROOT).as_posix() for p in swift_files]
     asset_catalog = RESOURCES / "Assets.xcassets"
+    privacy_manifest = SOURCE_ROOT / "PrivacyInfo.xcprivacy"
     audio_files = sorted((RESOURCES / "Audio").glob("*.m4a"))
     audio_rel = [p.relative_to(SOURCE_ROOT).as_posix() for p in audio_files]
 
@@ -132,6 +133,8 @@ def main() -> None:
         out.append(f"\t\t{build_file(rel)} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_ref(rel)} /* {name} */; }};")
     if asset_catalog.exists():
         out.append(f"\t\t{build_file('Resources/Assets.xcassets')} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {assets_ref_id} /* Assets.xcassets */; }};")
+    if privacy_manifest.exists():
+        out.append(f"\t\t{build_file('PrivacyInfo.xcprivacy')} /* PrivacyInfo.xcprivacy in Resources */ = {{isa = PBXBuildFile; fileRef = {file_ref('PrivacyInfo.xcprivacy')} /* PrivacyInfo.xcprivacy */; }};")
     for rel in audio_rel:
         name = rel.split("/")[-1]
         out.append(f"\t\t{build_file(rel)} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {file_ref(rel)} /* {name} */; }};")
@@ -146,6 +149,8 @@ def main() -> None:
         out.append(f"\t\t{file_ref(rel)} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {quote(name)}; sourceTree = \"<group>\"; }};")
     if asset_catalog.exists():
         out.append(f"\t\t{assets_ref_id} /* Assets.xcassets */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = \"<group>\"; }};")
+    if privacy_manifest.exists():
+        out.append(f"\t\t{file_ref('PrivacyInfo.xcprivacy')} /* PrivacyInfo.xcprivacy */ = {{isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = \"<group>\"; }};")
     for rel in audio_rel:
         name = rel.split("/")[-1]
         out.append(f"\t\t{file_ref(rel)} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = audio.m4a; path = {quote(name)}; sourceTree = \"<group>\"; }};")
@@ -210,6 +215,8 @@ def main() -> None:
             out.append(f"\t\t\t\t{file_ref(rel)} /* {name} */,")
         if directory == "Resources" and asset_catalog.exists():
             out.append(f"\t\t\t\t{assets_ref_id} /* Assets.xcassets */,")
+        if directory == "" and privacy_manifest.exists():
+            out.append(f"\t\t\t\t{file_ref('PrivacyInfo.xcprivacy')} /* PrivacyInfo.xcprivacy */,")
         out.append("\t\t\t);")
         path_value = PROJECT_NAME if directory == "" else directory.split("/")[-1]
         out.append(f"\t\t\tpath = {quote(path_value)};")
@@ -282,6 +289,8 @@ def main() -> None:
     out.append("\t\t\tfiles = (")
     if asset_catalog.exists():
         out.append(f"\t\t\t\t{build_file('Resources/Assets.xcassets')} /* Assets.xcassets in Resources */,")
+    if privacy_manifest.exists():
+        out.append(f"\t\t\t\t{build_file('PrivacyInfo.xcprivacy')} /* PrivacyInfo.xcprivacy in Resources */,")
     for rel in audio_rel:
         name = rel.split("/")[-1]
         out.append(f"\t\t\t\t{build_file(rel)} /* {name} in Resources */,")

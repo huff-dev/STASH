@@ -131,34 +131,37 @@ final class ArtworkLoader: @unchecked Sendable {
         return loadDiskImage(at: localDiskFileURL(for: key), key: key)
     }
 
-    /// Lazily loads and downsamples a cached local artwork file off the main thread.
+    /// Lazily loads and downsamples a local or remote artwork file off the main thread.
     func image(localFileURL: URL?, id: UInt64, pixelSize: CGFloat) async -> UIImage? {
         guard let url = localFileURL else { return nil }
         let key = localFileCacheKey(url: url, id: id, pixelSize: pixelSize)
         if let cached = cache.object(forKey: key) {
             return cached
         }
+        if let disk = loadDiskImage(at: localDiskFileURL(for: key), key: key) {
+            return disk
+        }
 
+        let data: Data?
+        if url.isFileURL {
+            data = await withCheckedContinuation { continuation in
+                decodeQueue.async {
+                    continuation.resume(returning: try? Data(contentsOf: url))
+                }
+            }
+        } else {
+            data = await fetchRemoteData(from: url)
+        }
+        guard let data else { return nil }
+
+        let diskURL = localDiskFileURL(for: key)
         return await withCheckedContinuation { continuation in
             decodeQueue.async {
                 if let cached = self.cache.object(forKey: key) {
                     continuation.resume(returning: cached)
                     return
                 }
-                let diskURL = self.localDiskFileURL(for: key)
-                if let diskURL, let diskImage = UIImage(contentsOfFile: diskURL.path) {
-                    let decoded = self.forceDecoded(diskImage)
-                    self.storeInMemory(decoded, key: key)
-                    continuation.resume(returning: decoded)
-                    return
-                }
-                let data: Data?
-                if url.isFileURL {
-                    data = try? Data(contentsOf: url)
-                } else {
-                    data = self.remoteData(from: url)
-                }
-                guard let data, let source = UIImage(data: data) else {
+                guard let source = UIImage(data: data) else {
                     continuation.resume(returning: nil)
                     return
                 }
@@ -184,21 +187,19 @@ final class ArtworkLoader: @unchecked Sendable {
         }
     }
 
-    private func remoteData(from url: URL) -> Data? {
+    private func fetchRemoteData(from url: URL) async -> Data? {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
-        let semaphore = DispatchSemaphore(value: 0)
-        var result: Data?
-        let task = URLSession.shared.dataTask(with: request) { data, response, _ in
-            if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
-                result = data
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                return nil
             }
-            semaphore.signal()
+            return data
+        } catch {
+            return nil
         }
-        task.resume()
-        _ = semaphore.wait(timeout: .now() + 22)
-        return result
     }
 
     /// Decodes and downsamples artwork embedded in an app-folder audio file.

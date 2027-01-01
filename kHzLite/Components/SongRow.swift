@@ -145,21 +145,25 @@ struct AlbumCard: View {
     }
 }
 
-/// Compact Apple Music wordmark badge displayed on album artwork.
+/// Compact neutral source badge displayed on Apple Music album artwork.
 struct AppleMusicBadge: View {
     var body: some View {
-        Image("AppleMusicLogo")
-            .resizable()
-            .scaledToFit()
-            .frame(height: 10)
-            .padding(.horizontal, 6)
-            .frame(height: 20)
-            .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.white.opacity(0.94))
-                    .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)
-            }
-            .accessibilityHidden(true)
+        HStack(spacing: 4) {
+            Image(systemName: "music.note")
+                .font(.system(size: 9, weight: .bold))
+            Text("Apple Music")
+                .font(.system(size: 9, weight: .heavy))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.black)
+        .padding(.horizontal, 6)
+        .frame(height: 20)
+        .background {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.white.opacity(0.94))
+                .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -305,10 +309,10 @@ struct StashFolderBadge: View {
     }
 }
 
-/// Minimal Apple logo badge used for songs (no wordmark or pill background).
+/// Minimal neutral music-note badge used for Apple Music songs.
 struct AppleMusicSongBadge: View {
     var body: some View {
-        Image(systemName: "apple.logo")
+        Image(systemName: "music.note")
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: 17, height: 17)

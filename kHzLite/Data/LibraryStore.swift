@@ -1567,8 +1567,8 @@ final class LibraryStore {
         var detectedLossless: Bool?
 
         if let track = asset.tracks(withMediaType: .audio).first,
-           let description = track.formatDescriptions.first {
-            let format = description as! CMFormatDescription
+           let description = track.formatDescriptions.first,
+           let format = description as? CMFormatDescription {
             let subType = CMFormatDescriptionGetMediaSubType(format)
             detectedLossless = losslessAudioCodecs.contains(subType)
             codecName = losslessCodecName(for: subType)

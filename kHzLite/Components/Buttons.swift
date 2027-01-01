@@ -439,6 +439,23 @@ struct LibrarySourceFilterMenu: View {
     }
 }
 
+/// Monochrome SF Symbol inside the same rounded border used by footer source icons.
+struct FooterSymbolIcon: View {
+    let systemName: String
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Theme.secondaryText, lineWidth: 1)
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.secondaryText)
+        }
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Footer block with an icon spanning two rows of text on its right.
 struct FooterInfoRow<Icon: View>: View {
     let title: String

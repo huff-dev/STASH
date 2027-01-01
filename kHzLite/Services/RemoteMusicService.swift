@@ -34,7 +34,7 @@ enum RemoteMusicService {
         let pageSize = 500
         var albums: [NavidromeAlbumStub] = []
         var offset = 0
-        while albums.count < 2000 {
+        while albums.count < 50000 {
             let query = [
                 URLQueryItem(name: "type", value: "alphabeticalByName"),
                 URLQueryItem(name: "size", value: String(pageSize)),
@@ -213,7 +213,7 @@ enum RemoteMusicService {
         var rawItems: [[String: Any]] = []
         let pageSize = 400
         var startIndex = 0
-        while rawItems.count < 5000 {
+        while rawItems.count < 200000 {
             let query = [
                 URLQueryItem(name: "UserId", value: userID),
                 URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
