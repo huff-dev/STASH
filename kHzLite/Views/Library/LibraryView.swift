@@ -23,6 +23,8 @@ private struct LibraryHomeContent: View {
     @Environment(\.openURL) private var openURL
     @State private var showsCompactTitle = false
     @State private var showsSources = false
+    @State private var showsAddServer = false
+    @State private var savedServers: [StashServer] = StashServer.loadAll()
 
     private var appleMusicSourceEnabled: Binding<Bool> {
         Binding(
@@ -91,6 +93,7 @@ private struct LibraryHomeContent: View {
                 SourcesDropdown(
                     appleMusicEnabled: appleMusicSourceEnabled,
                     folderEnabled: folderSourceEnabled,
+                    savedServers: savedServers,
                     onOpenAppleMusic: {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
                             showsSources = false
@@ -102,6 +105,12 @@ private struct LibraryHomeContent: View {
                             showsSources = false
                         }
                         openStashFolder()
+                    },
+                    onAddServer: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+                            showsSources = false
+                        }
+                        showsAddServer = true
                     }
                 )
                     .padding(.leading, Theme.horizontalPadding)
@@ -113,6 +122,12 @@ private struct LibraryHomeContent: View {
         .onChange(of: router.selectedTab) { _, _ in
             withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
                 showsSources = false
+            }
+        }
+        .sheet(isPresented: $showsAddServer) {
+            AddServerSheet { name, address in
+                savedServers.append(StashServer(name: name, address: address))
+                StashServer.saveAll(savedServers)
             }
         }
         .hideSystemNavigationBar()
@@ -306,8 +321,10 @@ private struct LibraryHomeContent: View {
 private struct SourcesDropdown: View {
     @Binding var appleMusicEnabled: Bool
     @Binding var folderEnabled: Bool
+    let savedServers: [StashServer]
     let onOpenAppleMusic: () -> Void
     let onOpenStashFolder: () -> Void
+    let onAddServer: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -379,6 +396,82 @@ private struct SourcesDropdown: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
+
+            Divider()
+                .overlay(Theme.separator)
+                .padding(.horizontal, 14)
+
+            HStack(spacing: 12) {
+                Image(systemName: "server.rack")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .background {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.primary.opacity(0.08))
+                    }
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Servers")
+                        .font(Theme.font(16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(savedServers.isEmpty ? "No servers" : "\(savedServers.count) added")
+                        .font(Theme.font(12, weight: .regular))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Button(action: onAddServer) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel("Add Server")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+
+            ForEach(savedServers) { server in
+                Divider()
+                    .overlay(Theme.separator)
+                    .padding(.horizontal, 14)
+
+                HStack(spacing: 12) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                        .frame(width: 30, height: 30)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(server.name)
+                            .font(Theme.font(14, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text(server.address)
+                            .font(Theme.font(11, weight: .regular))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Toggle(server.name, isOn: .constant(false))
+                        .labelsHidden()
+                        .disabled(true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .opacity(0.55)
+            }
         }
         .frame(width: 276)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -439,5 +532,113 @@ private struct LibraryCategoryRow: View {
         }
         .buttonStyle(TapOnlyButtonStyle())
         .accessibilityLabel(title)
+    }
+}
+
+private struct StashServer: Identifiable, Codable, Equatable {
+    let id: UUID
+    let name: String
+    let address: String
+
+    init(id: UUID = UUID(), name: String, address: String) {
+        self.id = id
+        self.name = name
+        self.address = address
+    }
+
+    private static let storageKey = "stash.savedServers.v1"
+
+    static func loadAll() -> [StashServer] {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([StashServer].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    static func saveAll(_ servers: [StashServer]) {
+        guard let data = try? JSONEncoder().encode(servers) else { return }
+        UserDefaults.standard.set(data, forKey: storageKey)
+    }
+}
+
+private struct AddServerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (String, String) -> Void
+
+    @State private var name = ""
+    @State private var address = ""
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedAddress: String {
+        address.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Name")
+                        .font(Theme.font(12, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                    TextField("Home Server", text: $name)
+                        .font(Theme.font(16, weight: .regular))
+                        .foregroundStyle(.primary)
+                        .padding(.vertical, 8)
+                        .overlay(alignment: .bottom) {
+                            Divider().overlay(Theme.separator)
+                        }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Address")
+                        .font(Theme.font(12, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                    TextField("https://example.com", text: $address)
+                        .font(Theme.font(16, weight: .regular))
+                        .foregroundStyle(.primary)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .padding(.vertical, 8)
+                        .overlay(alignment: .bottom) {
+                            Divider().overlay(Theme.separator)
+                        }
+                }
+
+                Text("Server support is coming soon. Added servers will stay disabled for now.")
+                    .font(Theme.font(12, weight: .regular))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.horizontalPadding)
+            .padding(.top, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("Add Server")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(trimmedName, trimmedAddress)
+                        dismiss()
+                    }
+                    .disabled(trimmedName.isEmpty || trimmedAddress.isEmpty)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .presentationDetents([.medium])
+        .presentationBackground(Theme.background)
     }
 }
