@@ -179,6 +179,14 @@ struct AlbumDetailView: View {
             showsCompactTitle: showsCompactTitle
         ) {
             CapsuleActionBar {
+                if library.isDownloadingAlbum(album) {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .frame(width: 30, height: 46)
+                        .accessibilityLabel("Downloading")
+                }
+
                 Menu {
                     albumMenu(album)
                 } label: {
@@ -348,6 +356,23 @@ struct AlbumDetailView: View {
             album.songs.forEach { player.addToQueue($0) }
         } label: {
             Label("Add to Queue", systemImage: "text.badge.plus")
+        }
+        if album.source.isRemoteServer {
+            let allDownloaded = library.isRemoteAlbumDownloaded(album)
+            Button {
+                library.downloadRemoteAlbumToStash(album.songs)
+            } label: {
+                Label {
+                    Text(allDownloaded ? "Downloaded to Stash" : "Download to Stash")
+                } icon: {
+                    Image("StashOutlineIcon")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 17, height: 17)
+                }
+            }
+            .disabled(allDownloaded)
         }
         Divider()
         Button {

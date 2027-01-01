@@ -98,6 +98,7 @@ struct Song: Identifiable, Hashable {
     let localArtworkData: Data?
     let localArtworkFileURL: URL?
     let localLyrics: String?
+    let remoteFilename: String?
     let title: String
     let artistName: String
     let albumArtistName: String
@@ -132,6 +133,7 @@ struct Song: Identifiable, Hashable {
         self.localArtworkData = nil
         self.localArtworkFileURL = nil
         self.localLyrics = nil
+        self.remoteFilename = nil
         self.title = resolvedTitle
         self.artistName = resolvedArtist
         self.albumArtistName = resolvedAlbumArtist
@@ -190,6 +192,7 @@ struct Song: Identifiable, Hashable {
         self.localArtworkData = artworkData
         self.localArtworkFileURL = artworkFileURL
         self.localLyrics = lyrics
+        self.remoteFilename = nil
         self.title = resolvedTitle
         self.artistName = resolvedArtist
         self.albumArtistName = resolvedArtist
@@ -227,7 +230,8 @@ struct Song: Identifiable, Hashable {
         isExplicit: Bool = false,
         dateAdded: Date = Date(),
         streamURL: URL?,
-        artworkURL: URL?
+        artworkURL: URL?,
+        remoteFilename: String? = nil
     ) {
         let resolvedTitle = displayString(title, fallback: "Unknown Song")
         let resolvedArtist = displayString(artistName, fallback: "Unknown Artist")
@@ -240,6 +244,7 @@ struct Song: Identifiable, Hashable {
         self.localArtworkData = nil
         self.localArtworkFileURL = artworkURL
         self.localLyrics = nil
+        self.remoteFilename = remoteFilename
         self.title = resolvedTitle
         self.artistName = resolvedArtist
         self.albumArtistName = resolvedArtist

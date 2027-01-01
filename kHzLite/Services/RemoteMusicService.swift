@@ -158,6 +158,17 @@ enum RemoteMusicService {
                 artworkURL = nil
             }
             let dateAdded = Date()
+            let rawPath = stringValue(raw["path"])
+            let pathFilename = rawPath.map { URL(fileURLWithPath: $0).lastPathComponent }
+            let suffix = stringValue(raw["suffix"])?.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            let remoteFilename: String?
+            if let pathFilename, !pathFilename.isEmpty {
+                remoteFilename = pathFilename
+            } else if let suffix, !suffix.isEmpty {
+                remoteFilename = "\(artist) - \(title).\(suffix)"
+            } else {
+                remoteFilename = nil
+            }
             songs.append(Song(
                 remoteSource: .navidrome,
                 remoteSongID: songID,
@@ -172,7 +183,8 @@ enum RemoteMusicService {
                 year: year,
                 dateAdded: dateAdded,
                 streamURL: streamURL,
-                artworkURL: artworkURL
+                artworkURL: artworkURL,
+                remoteFilename: remoteFilename
             ))
         }
         return songs
@@ -280,6 +292,13 @@ enum RemoteMusicService {
             let remoteAlbumID = albumID?.isEmpty == false
                 ? albumID!
                 : "\(albumName)|\(artist)"
+            let container = stringValue(raw["Container"])?
+                .split(separator: ",")
+                .first
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let remoteFilename = (container?.isEmpty == false)
+                ? "\(artist) - \(title).\(container!)"
+                : nil
 
             songs.append(Song(
                 remoteSource: .jellyfin,
@@ -295,7 +314,8 @@ enum RemoteMusicService {
                 year: year,
                 dateAdded: dateAdded,
                 streamURL: streamURL,
-                artworkURL: artworkURL
+                artworkURL: artworkURL,
+                remoteFilename: remoteFilename
             ))
         }
         return songs

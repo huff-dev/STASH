@@ -397,6 +397,9 @@ struct SongRow: View {
     let onToggleFavorite: () -> Void
     let onGoToAlbum: () -> Void
     var onLongPress: (() -> Void)? = nil
+    var isDownloading: Bool = false
+    var isDownloadedToStash: Bool = false
+    var onDownloadToStash: (() -> Void)? = nil
 
     @State private var suppressNextTap = false
 
@@ -476,6 +479,14 @@ struct SongRow: View {
                 if isActive && isPlaying {
                     EqualizerBars()
                         .padding(.trailing, 2)
+                }
+
+                if isDownloading {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .frame(width: 22, height: 40)
+                        .accessibilityLabel("Downloading")
                 }
 
                 Menu {
@@ -604,6 +615,20 @@ struct SongRow: View {
         }
         Button(action: onGoToAlbum) {
             Label("Go to Album", systemImage: "square.stack")
+        }
+        if let onDownloadToStash {
+            Button(action: onDownloadToStash) {
+                Label {
+                    Text(isDownloadedToStash ? "Downloaded to Stash" : "Download to Stash")
+                } icon: {
+                    Image("StashOutlineIcon")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 17, height: 17)
+                }
+            }
+            .disabled(isDownloadedToStash)
         }
         if let onDelete {
             Divider()
@@ -787,6 +812,11 @@ struct SongList: View {
                     onGoToAlbum: { router.push(.album(song.albumID)) },
                     onLongPress: (!isSelecting && isSelectable) ? onEnterSelection.map { handler in
                         { handler(song) }
+                    } : nil,
+                    isDownloading: library.isDownloading(song),
+                    isDownloadedToStash: library.isRemoteSongDownloaded(song),
+                    onDownloadToStash: song.source.isRemoteServer ? {
+                        library.downloadRemoteSongToStash(song)
                     } : nil
                 )
 

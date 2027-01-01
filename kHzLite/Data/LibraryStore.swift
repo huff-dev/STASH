@@ -63,6 +63,8 @@ final class LibraryStore {
     private(set) var errorMessage: String?
 
     var favoriteSongIDs: Set<MPMediaEntityPersistentID>
+    private(set) var activeDownloadIDs: Set<MPMediaEntityPersistentID> = []
+    private(set) var downloadedRemoteSongIDs: Set<MPMediaEntityPersistentID> = []
 
     // MARK: Derived
 
@@ -97,6 +99,8 @@ final class LibraryStore {
     private static let navidromeSourceKey = "stash.navidromeSourceEnabled.v1"
     private static let jellyfinSourceKey = "stash.jellyfinSourceEnabled.v1"
     private static let customPlaylistsKey = "stash.customPlaylists.v1"
+    private static let remoteDownloadsKey = "stash.remoteDownloads.v1"
+    @ObservationIgnored private var remoteDownloadRegistry: [String: String] = [:]
     private var libraryObserver: NSObjectProtocol?
     @ObservationIgnored private var reloadQueued = false
     @ObservationIgnored private var lastFolderRefresh = Date.distantPast
@@ -132,6 +136,11 @@ final class LibraryStore {
         if let data = defaults.data(forKey: Self.customPlaylistsKey),
            let saved = try? JSONDecoder().decode([CustomPlaylistRecord].self, from: data) {
             self.customPlaylistRecords = saved
+        }
+        if let data = defaults.data(forKey: Self.remoteDownloadsKey),
+           let saved = try? JSONDecoder().decode([String: String].self, from: data) {
+            self.remoteDownloadRegistry = saved
+            self.downloadedRemoteSongIDs = Set(saved.keys.compactMap(UInt64.init))
         }
 
         libraryObserver = NotificationCenter.default.addObserver(
@@ -513,6 +522,7 @@ final class LibraryStore {
 
     /// Rebuilds the exposed library from the enabled sources and refreshes lookups.
     private func rebuildDerivedLibrary() {
+        pruneMissingRemoteDownloads()
         var combinedSongs: [Song] = []
         var combinedAlbums: [Album] = []
         var combinedRecentSongs: [Song] = []
@@ -828,7 +838,201 @@ final class LibraryStore {
         return true
     }
 
-    // MARK: Custom animated album artwork
+    // MARK: Downloading remote server songs
+
+    func isDownloading(_ song: Song) -> Bool {
+        activeDownloadIDs.contains(song.id)
+    }
+
+    func isDownloadingAlbum(_ album: Album) -> Bool {
+        album.songs.contains { activeDownloadIDs.contains($0.id) }
+    }
+
+    func isRemoteSongDownloaded(_ song: Song) -> Bool {
+        guard downloadedRemoteSongIDs.contains(song.id),
+              let filename = remoteDownloadRegistry[String(song.id)],
+              let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return false
+        }
+        return FileManager.default.fileExists(atPath: documents.appendingPathComponent(filename).path)
+    }
+
+    func isRemoteAlbumDownloaded(_ album: Album) -> Bool {
+        let remoteSongs = album.songs.filter { $0.source.isRemoteServer }
+        return !remoteSongs.isEmpty && remoteSongs.allSatisfy { isRemoteSongDownloaded($0) }
+    }
+
+    func downloadRemoteSongToStash(_ song: Song) {
+        guard song.source.isRemoteServer,
+              let url = song.fileURL,
+              !isRemoteSongDownloaded(song),
+              !activeDownloadIDs.contains(song.id) else { return }
+        activeDownloadIDs.insert(song.id)
+        Task { [weak self] in
+            let filename = await Self.downloadRemoteFile(
+                from: url,
+                filename: song.remoteFilename,
+                fallbackTitle: song.title
+            )
+            await MainActor.run {
+                self?.activeDownloadIDs.remove(song.id)
+                if let filename {
+                    self?.recordDownloadedRemoteSong(songID: song.id, filename: filename)
+                    self?.requestFolderRefreshAfterTransfer()
+                } else {
+                    self?.errorMessage = "Couldn't download \(song.title)."
+                }
+            }
+        }
+    }
+
+    func downloadRemoteAlbumToStash(_ songs: [Song]) {
+        let remoteSongs = songs.filter {
+            $0.source.isRemoteServer && $0.fileURL != nil && !isRemoteSongDownloaded($0)
+        }
+        guard !remoteSongs.isEmpty else { return }
+        activeDownloadIDs.formUnion(remoteSongs.map(\.id))
+        Task { [weak self] in
+            var failures = 0
+            for song in remoteSongs {
+                guard let url = song.fileURL else { continue }
+                let filename = await Self.downloadRemoteFile(
+                    from: url,
+                    filename: song.remoteFilename,
+                    fallbackTitle: song.title
+                )
+                await MainActor.run {
+                    self?.activeDownloadIDs.remove(song.id)
+                    if let filename {
+                        self?.recordDownloadedRemoteSong(songID: song.id, filename: filename)
+                    }
+                }
+                if filename == nil {
+                    failures += 1
+                }
+            }
+            await MainActor.run {
+                self?.activeDownloadIDs.subtract(remoteSongs.map(\.id))
+                self?.requestFolderRefreshAfterTransfer()
+                if failures > 0 {
+                    self?.errorMessage = "Some album songs couldn't be downloaded."
+                }
+            }
+        }
+    }
+
+    private func recordDownloadedRemoteSong(songID: MPMediaEntityPersistentID, filename: String) {
+        remoteDownloadRegistry[String(songID)] = filename
+        downloadedRemoteSongIDs.insert(songID)
+        if let data = try? JSONEncoder().encode(remoteDownloadRegistry) {
+            defaults.set(data, forKey: Self.remoteDownloadsKey)
+        }
+    }
+
+    private func pruneMissingRemoteDownloads() {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return
+        }
+        var removed = false
+        for (key, filename) in remoteDownloadRegistry {
+            let url = documents.appendingPathComponent(filename)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                remoteDownloadRegistry.removeValue(forKey: key)
+                if let id = UInt64(key) {
+                    downloadedRemoteSongIDs.remove(id)
+                }
+                removed = true
+            }
+        }
+        if removed, let data = try? JSONEncoder().encode(remoteDownloadRegistry) {
+            defaults.set(data, forKey: Self.remoteDownloadsKey)
+        }
+    }
+
+    private static func downloadRemoteFile(
+        from url: URL,
+        filename: String?,
+        fallbackTitle: String
+    ) async -> String? {
+        let fileManager = FileManager.default
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+            .first?.standardizedFileURL else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 180
+        request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
+        do {
+            let (temporaryURL, response) = try await URLSession.shared.download(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                return nil
+            }
+            let rawName = filename?.isEmpty == false ? filename! : "\(fallbackTitle).m4a"
+            let cleanedName = RemoteDownloadNaming.sanitizedFilename(rawName)
+            let destination = RemoteDownloadNaming.uniqueDestination(
+                in: documents,
+                filename: cleanedName
+            )
+            do {
+                try fileManager.moveItem(at: temporaryURL, to: destination)
+            } catch {
+                do {
+                    try fileManager.copyItem(at: temporaryURL, to: destination)
+                } catch {
+                    return nil
+                }
+            }
+            return destination.lastPathComponent
+        } catch {
+            return nil
+        }
+    }
+
+private enum RemoteDownloadNaming {
+    private static let audioExtensions: Set<String> = [
+        "mp3", "m4a", "m4b", "aac", "adts", "wav", "wave", "aif", "aiff", "aifc", "flac", "caf"
+    ]
+
+    static func sanitizedFilename(_ raw: String) -> String {
+        let invalid = CharacterSet(charactersIn: "/\\:*?\"<>|\r\n\t")
+        var name = raw.components(separatedBy: invalid)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty {
+            name = "Downloaded Song.m4a"
+        }
+        let ext = (name as NSString).pathExtension.lowercased()
+        if !audioExtensions.contains(ext) {
+            name += ".m4a"
+        }
+        if name.count > 200 {
+            let extensionPart = (name as NSString).pathExtension
+            let stem = (name as NSString).deletingPathExtension
+            name = String(stem.prefix(180)) + (extensionPart.isEmpty ? "" : ".\(extensionPart)")
+        }
+        return name
+    }
+
+    static func uniqueDestination(in directory: URL, filename: String) -> URL {
+        let fileManager = FileManager.default
+        var destination = directory.appendingPathComponent(filename)
+        if !fileManager.fileExists(atPath: destination.path) {
+            return destination
+        }
+        let stem = (filename as NSString).deletingPathExtension
+        let extensionPart = (filename as NSString).pathExtension
+        var counter = 2
+        repeat {
+            let candidate = extensionPart.isEmpty
+                ? "\(stem) (\(counter))"
+                : "\(stem) (\(counter)).\(extensionPart)"
+            destination = directory.appendingPathComponent(candidate)
+            counter += 1
+        } while fileManager.fileExists(atPath: destination.path)
+        return destination
+    }
+}
+
+// MARK: - Custom animated album artwork
 
     static let maxAnimatedArtworkBytes: Int64 = 50 * 1024 * 1024
 
