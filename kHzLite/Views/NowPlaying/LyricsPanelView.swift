@@ -11,46 +11,34 @@ struct LyricsPanelView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "111113").ignoresSafeArea()
+            ambientBackground
 
             if let song = player.currentSong {
                 VStack(spacing: 0) {
-                    ArtworkView(
-                        item: song.mediaItem,
-                        cornerRadius: 12,
-                        pixelSize: 240,
-                        localArtworkData: song.localArtworkData,
-                        localID: song.id,
-                        localArtworkURL: song.localArtworkFileURL
-                    )
-                        .frame(width: 84, height: 84)
-                        .shadow(color: .black.opacity(0.4), radius: 14, x: 0, y: 8)
-                        .padding(.top, 26)
-
-                    Text(song.title)
-                        .font(Theme.font(20, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .padding(.horizontal, 30)
-                        .padding(.top, 14)
-
-                    Text(song.artistName)
-                        .font(Theme.font(15, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
-                        .padding(.top, 2)
+                    songHeader(song)
 
                     if !song.isAppleMusic, let lyrics = song.localLyrics, !lyrics.isEmpty {
-                        lyricsSection(lyrics)
+                        SyncedLyricsView(lyrics: lyrics)
                             .id(song.id)
                     } else if song.isAppleMusic {
-                        appleMusicMessage
+                        messageCard(
+                            systemName: "quote.bubble",
+                            title: "Lyrics in Apple Music",
+                            message: "Apple's MediaPlayer library doesn't expose lyrics to third-party apps. Open this song in Apple Music to see full and synced lyrics.",
+                            actionTitle: "Open Apple Music",
+                            actionSystemName: "music.note",
+                            action: openMusicApp
+                        )
                     } else {
-                        noLyricsMessage
+                        messageCard(
+                            systemName: "quote.bubble",
+                            title: "No Lyrics",
+                            message: "This audio file doesn't include embedded lyrics."
+                        )
                     }
                 }
             } else {
-                EmptyStateView(
+                messageCard(
                     systemName: "quote.bubble",
                     title: "No Lyrics",
                     message: "Play a song to see its lyrics information here."
@@ -59,67 +47,126 @@ struct LyricsPanelView: View {
         }
     }
 
-    private func lyricsSection(_ lyrics: String) -> some View {
-        SyncedLyricsView(lyrics: lyrics)
-            .padding(.top, 10)
+    private var ambientBackground: some View {
+        ZStack {
+            Color(hex: "0B0B0E")
+            LinearGradient(
+                colors: [Color(hex: "24242A"), Color(hex: "111114"), Color(hex: "070708")],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [Theme.accent.opacity(0.16), .clear],
+                center: .topLeading,
+                startRadius: 12,
+                endRadius: 340
+            )
+            RadialGradient(
+                colors: [Color.white.opacity(0.07), .clear],
+                center: .topTrailing,
+                startRadius: 10,
+                endRadius: 280
+            )
+        }
+        .ignoresSafeArea()
     }
 
-    private var appleMusicMessage: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 14)
+    private func songHeader(_ song: Song) -> some View {
+        HStack(spacing: 12) {
+            ArtworkView(
+                item: song.mediaItem,
+                cornerRadius: 11,
+                pixelSize: 160,
+                localArtworkData: song.localArtworkData,
+                localID: song.id,
+                localArtworkURL: song.localArtworkFileURL
+            )
+            .frame(width: 52, height: 52)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .shadow(color: .black.opacity(0.38), radius: 10, x: 0, y: 5)
 
-            VStack(spacing: 9) {
-                Image(systemName: "quote.bubble")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                Text("Lyrics in Apple Music")
-                    .font(Theme.font(22, weight: .bold))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(song.title)
+                    .font(Theme.font(17, weight: .bold))
                     .foregroundStyle(.white)
-                Text("Apple's MediaPlayer library doesn't expose lyrics to third-party apps. Open this song in Apple Music to see full and synced lyrics.")
-                    .font(Theme.font(15, weight: .regular))
-                    .foregroundStyle(Theme.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .padding(.horizontal, 34)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(song.artistName)
+                    .font(Theme.font(13, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
 
-            Button {
-                openMusicApp()
-            } label: {
-                Label("Open Apple Music", systemImage: "music.note")
-                    .font(Theme.font(16, weight: .semibold))
-                    .padding(.horizontal, 22)
-                    .frame(height: 46)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
-            .padding(.top, 18)
+            Spacer(minLength: 8)
 
-            Spacer(minLength: 20)
+            Text("LYRICS")
+                .font(.system(size: 9, weight: .heavy))
+                .tracking(1.2)
+                .foregroundStyle(Color.white.opacity(0.42))
+                .padding(.horizontal, 9)
+                .frame(height: 24)
+                .background(Capsule().fill(Color.white.opacity(0.06)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.5))
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
     }
 
-    private var noLyricsMessage: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 14)
+    private func messageCard(
+        systemName: String,
+        title: String,
+        message: String,
+        actionTitle: String? = nil,
+        actionSystemName: String? = nil,
+        action: (() -> Void)? = nil
+    ) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemName)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Theme.accent.opacity(0.12)))
 
-            VStack(spacing: 9) {
-                Image(systemName: "quote.bubble")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                Text("No Lyrics")
-                    .font(Theme.font(22, weight: .bold))
-                    .foregroundStyle(.white)
-                Text("This audio file doesn't include embedded lyrics.")
-                    .font(Theme.font(15, weight: .regular))
-                    .foregroundStyle(Theme.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .padding(.horizontal, 34)
+            Text(title)
+                .font(Theme.font(21, weight: .bold))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+
+            Text(message)
+                .font(Theme.font(14, weight: .regular))
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Label(actionTitle, systemImage: actionSystemName ?? "arrow.up.right")
+                        .font(Theme.font(15, weight: .semibold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 42)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .padding(.top, 4)
             }
-
-            Spacer(minLength: 20)
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.white.opacity(0.055))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .frame(maxHeight: .infinity)
     }
 
     private func openMusicApp() {
@@ -223,123 +270,149 @@ private enum LyricsParser {
 
 private final class LyricClockState {
     var lastTime: TimeInterval?
+    var animateNextScroll = true
 }
 
-private struct SyncedLyricsView: View {
-    @Environment(PlayerEngine.self) private var player
-
+private struct LyricsTimeline {
     let lines: [LyricLine]
     let hasRealTimestamps: Bool
-
-    @State private var activeLineIndex: Int?
-    @State private var clockState = LyricClockState()
+    let cumulativeWeights: [Double]
+    let totalWeight: Double
 
     init(lyrics: String) {
         let parsed = LyricsParser.parse(lyrics)
-        self.lines = parsed
-        self.hasRealTimestamps = parsed.contains { $0.time != nil }
+        lines = parsed
+        hasRealTimestamps = parsed.contains { $0.time != nil }
+
+        var running = 0.0
+        var cumulative: [Double] = []
+        cumulative.reserveCapacity(parsed.count)
+        for line in parsed {
+            running += max(1.0, Double(line.text.count))
+            cumulative.append(running)
+        }
+        cumulativeWeights = cumulative
+        totalWeight = running
     }
 
-    private func lineIndex(at time: TimeInterval) -> Int? {
+    func index(at time: TimeInterval, duration: TimeInterval) -> Int? {
         guard !lines.isEmpty else { return nil }
 
         if hasRealTimestamps {
+            var low = 0
+            var high = lines.count - 1
             var active: Int?
-            for line in lines {
-                guard let lineTime = line.time else { continue }
-                // Strictly advance only once the line's timestamp has been reached.
-                if lineTime <= time {
-                    active = line.id
+            while low <= high {
+                let mid = (low + high) / 2
+                if let lineTime = lines[mid].time, lineTime <= time {
+                    active = lines[mid].id
+                    low = mid + 1
                 } else {
-                    break
+                    high = mid - 1
                 }
             }
             return active
         }
 
-        // Plain embedded lyrics have no timestamps, so distribute them across the
-        // track duration (weighted by line length) to keep the modal alive and in step.
-        guard player.duration > 0, time > 0 else { return lines.first?.id }
-        let progress = min(max(time / player.duration, 0), 0.9999)
-        let weights = lines.map { max(1.0, Double($0.text.count)) }
-        let total = weights.reduce(0, +)
-        guard total > 0 else { return lines.first?.id }
-        let target = progress * total
-        var cumulative = 0.0
-        for (line, weight) in zip(lines, weights) {
-            cumulative += weight
-            if target <= cumulative {
-                return line.id
+        guard duration > 0, time > 0 else { return lines.first?.id }
+        let progress = min(max(time / duration, 0), 0.9999)
+        guard totalWeight > 0 else { return lines.first?.id }
+        let target = progress * totalWeight
+        var low = 0
+        var high = cumulativeWeights.count - 1
+        while low < high {
+            let mid = (low + high) / 2
+            if target <= cumulativeWeights[mid] {
+                high = mid
+            } else {
+                low = mid + 1
             }
         }
-        return lines.last?.id
+        return lines[min(low, lines.count - 1)].id
+    }
+}
+
+private struct SyncedLyricsView: View {
+    @Environment(PlayerEngine.self) private var player
+
+    let timeline: LyricsTimeline
+
+    @State private var activeLineIndex: Int?
+    @State private var clockState = LyricClockState()
+
+    init(lyrics: String) {
+        self.timeline = LyricsTimeline(lyrics: lyrics)
     }
 
     var body: some View {
         GeometryReader { proxy in
-            let hasActiveLine = activeLineIndex != nil
-            let current = activeLineIndex ?? 0
-            let slotHeight = min(68, max(44, proxy.size.height * 0.22))
+            let current = activeLineIndex
+            let verticalPadding = max(64, proxy.size.height * 0.34)
 
-            ZStack {
-                ForEach(lines) { line in
-                    let relative = line.id - current
-                    let isCenter = relative == 0
-                    let isCurrent = hasActiveLine && isCenter
-                    let scale = isCenter && !hasActiveLine ? 0.95 : reelScale(for: relative)
-
-                    Text(line.text)
-                        .font(Theme.font(19, weight: .semibold))
-                        .foregroundStyle(.white.opacity(isCurrent ? 1 : (isCenter ? 0.55 : (abs(relative) == 1 ? 0.50 : 0.24))))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.70)
-                        .lineSpacing(2)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.horizontal, 24)
-                        .rotation3DEffect(
-                            .degrees(reelRotation(for: relative)),
-                            axis: (x: 1, y: 0, z: 0),
-                            anchor: relative < 0 ? .bottom : .top,
-                            perspective: 0.55
-                        )
-                        .scaleEffect(scale)
-                        .opacity(reelOpacity(for: relative))
-                        .offset(y: CGFloat(relative) * slotHeight)
-                        .zIndex(isCenter ? 1 : 0)
+            ScrollViewReader { scrollProxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 18) {
+                        ForEach(timeline.lines) { line in
+                            LyricLineRow(
+                                text: line.text,
+                                isActive: current == line.id,
+                                isPast: (current ?? -1) > line.id
+                            )
+                            .id(line.id)
+                        }
+                    }
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, verticalPadding)
+                    .frame(maxWidth: .infinity)
+                }
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .white, location: 0.10),
+                            .init(color: .white, location: 0.90),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .onAppear {
+                    player.refreshPlaybackClock()
+                    updateActiveLine(animated: false)
+                    if let target = activeLineIndex ?? timeline.lines.first?.id {
+                        DispatchQueue.main.async {
+                            scrollProxy.scrollTo(target, anchor: .center)
+                        }
+                    }
+                }
+                .onChange(of: activeLineIndex) { _, newValue in
+                    guard let newValue else { return }
+                    if clockState.animateNextScroll {
+                        withAnimation(.easeInOut(duration: 0.35)) {
+                            scrollProxy.scrollTo(newValue, anchor: .center)
+                        }
+                    } else {
+                        scrollProxy.scrollTo(newValue, anchor: .center)
+                    }
+                }
+                .onChange(of: player.lyricElapsed) { _, _ in
+                    updateActiveLine(animated: true)
+                }
+                .onChange(of: player.duration) { _, _ in
+                    updateActiveLine(animated: false)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                    player.refreshPlaybackClock()
+                    updateActiveLine(animated: false)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    player.refreshPlaybackClock()
+                    updateActiveLine(animated: false)
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .white, location: 0.12),
-                        .init(color: .white, location: 0.88),
-                        .init(color: .clear, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            player.refreshPlaybackClock()
-            updateActiveLine(animated: false)
-        }
-        .onChange(of: player.lyricElapsed) { _, _ in
-            updateActiveLine(animated: true)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            player.refreshPlaybackClock()
-            updateActiveLine(animated: false)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            player.refreshPlaybackClock()
-            updateActiveLine(animated: false)
-        }
     }
 
     private func updateActiveLine(animated: Bool) {
@@ -354,14 +427,19 @@ private struct SyncedLyricsView: View {
             jumped = true
         }
 
-        let nextIndex = lineIndex(at: time)
+        let nextIndex = timeline.index(at: time, duration: player.duration)
         guard nextIndex != activeLineIndex else { return }
 
-        if animated, !jumped, let oldIndex = activeLineIndex, let nextIndex,
-           abs(nextIndex - oldIndex) == 1 {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
-                activeLineIndex = nextIndex
-            }
+        let isAdjacent: Bool
+        if let oldIndex = activeLineIndex, let nextIndex {
+            isAdjacent = abs(nextIndex - oldIndex) == 1
+        } else {
+            isAdjacent = false
+        }
+        clockState.animateNextScroll = animated && !jumped && isAdjacent
+
+        if animated {
+            activeLineIndex = nextIndex
         } else {
             var transaction = Transaction()
             transaction.disablesAnimations = true
@@ -370,28 +448,26 @@ private struct SyncedLyricsView: View {
             }
         }
     }
+}
 
-    private func reelRotation(for relative: Int) -> Double {
-        guard relative != 0 else { return 0 }
-        let steps = Double(min(abs(relative), 2))
-        return steps * 22.0 * (relative < 0 ? 1 : -1)
-    }
+private struct LyricLineRow: View {
+    let text: String
+    let isActive: Bool
+    let isPast: Bool
 
-    private func reelScale(for relative: Int) -> CGFloat {
-        switch abs(relative) {
-        case 0: return 1.12
-        case 1: return 0.86
-        case 2: return 0.74
-        default: return 0.62
-        }
-    }
-
-    private func reelOpacity(for relative: Int) -> Double {
-        switch abs(relative) {
-        case 0: return 1.0
-        case 1: return 1.0
-        case 2: return 0.45
-        default: return 0.0
-        }
+    var body: some View {
+        Text(text)
+            .font(Theme.font(22, weight: .semibold))
+            .foregroundStyle(
+                Color.white.opacity(isActive ? 1.0 : (isPast ? 0.26 : 0.48))
+            )
+            .multilineTextAlignment(.center)
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .scaleEffect(isActive ? 1.06 : 1.0)
+            .shadow(color: Color.white.opacity(isActive ? 0.12 : 0), radius: 10)
+            .animation(.easeInOut(duration: 0.25), value: isActive)
+            .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
