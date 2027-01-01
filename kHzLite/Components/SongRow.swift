@@ -182,7 +182,7 @@ struct ServerSourceBadge: View {
                 .scaledToFit()
                 .frame(width: height * 0.7, height: height * 0.7)
             Text(source.displayName)
-                .font(.system(size: max(7, height * 0.42), weight: .heavy))
+                .font(.system(size: max(7, height * 0.34), weight: .semibold))
                 .foregroundStyle(foregroundColor)
                 .lineLimit(1)
         }
