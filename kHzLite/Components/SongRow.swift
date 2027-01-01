@@ -37,26 +37,28 @@ struct FavoriteBadge: View {
 // MARK: - Equalizer indicator
 
 struct EqualizerBars: View {
-    @State private var isAnimating = false
-
-    private let activeHeights: [CGFloat] = [14, 9, 16]
+    private let cycles: [Double] = [0.84, 1.06, 1.28]
     private let idleHeights: [CGFloat] = [7, 14, 9]
+    private let activeHeights: [CGFloat] = [14, 9, 16]
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<3, id: \.self) { index in
-                Capsule()
-                    .fill(Theme.accent)
-                    .frame(width: 3, height: isAnimating ? activeHeights[index] : idleHeights[index])
-                    .animation(
-                        .easeInOut(duration: 0.42 + Double(index) * 0.11).repeatForever(autoreverses: true),
-                        value: isAnimating
-                    )
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<3, id: \.self) { index in
+                    Capsule()
+                        .fill(Theme.accent)
+                        .frame(width: 3, height: height(for: index, at: time))
+                }
             }
         }
         .frame(width: 16, height: 18, alignment: .bottom)
-        .onAppear { isAnimating = true }
         .accessibilityHidden(true)
+    }
+
+    private func height(for index: Int, at time: TimeInterval) -> CGFloat {
+        let wave = (1 - cos(time * 2 * .pi / cycles[index] + Double(index) * 0.9)) / 2
+        return idleHeights[index] + (activeHeights[index] - idleHeights[index]) * CGFloat(wave)
     }
 }
 
