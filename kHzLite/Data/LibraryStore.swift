@@ -956,7 +956,7 @@ final class LibraryStore {
     ) async -> String? {
         let fileManager = FileManager.default
         guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-            .first?.standardizedFileURL else { return false }
+            .first?.standardizedFileURL else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 180
         request.setValue("Stash/1.0", forHTTPHeaderField: "User-Agent")
@@ -1771,8 +1771,8 @@ private enum RemoteDownloadNaming {
         var detectedLossless: Bool?
 
         if let track = asset.tracks(withMediaType: .audio).first,
-           let description = track.formatDescriptions.first,
-           let format = description as? CMFormatDescription {
+           let description = track.formatDescriptions.first {
+            let format = description as! CMFormatDescription
             let subType = CMFormatDescriptionGetMediaSubType(format)
             detectedLossless = losslessAudioCodecs.contains(subType)
             codecName = losslessCodecName(for: subType)
