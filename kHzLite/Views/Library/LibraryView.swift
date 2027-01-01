@@ -438,11 +438,19 @@ private struct SourcesDropdown: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
 
-            Rectangle()
-                .fill(Theme.separator)
-                .frame(height: 0.5)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 4)
+            HStack(spacing: 10) {
+                Rectangle()
+                    .fill(Theme.separator)
+                    .frame(height: 0.5)
+                Text("Servers")
+                    .font(Theme.font(11, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                Rectangle()
+                    .fill(Theme.separator)
+                    .frame(height: 0.5)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
 
             HStack(spacing: 12) {
                 Button(action: onOpenNavidrome) {
