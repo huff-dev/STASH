@@ -354,7 +354,6 @@ private struct SourcesDropdown: View {
     let onOpenStashFolder: () -> Void
     let onOpenNavidrome: () -> Void
     let onOpenJellyfin: () -> Void
-    @State private var connectionMonitor = SourceConnectionMonitor.shared
 
     private var navidromeEnabled: Binding<Bool> {
         Binding(
@@ -474,7 +473,7 @@ private struct SourcesDropdown: View {
                                 .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text(connectionMonitor.navidromeStatus.title)
+                            Text("Your music server")
                                 .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
@@ -527,7 +526,7 @@ private struct SourcesDropdown: View {
                                 .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text(connectionMonitor.jellyfinStatus.title)
+                            Text("Your media server")
                                 .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
@@ -565,9 +564,6 @@ private struct SourcesDropdown: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
-        .onAppear {
-            connectionMonitor.refresh()
-        }
     }
 }
 
