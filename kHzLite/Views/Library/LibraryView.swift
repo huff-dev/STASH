@@ -207,35 +207,36 @@ private struct LibraryHomeContent: View {
                 router.push(.albums)
             }
 
-            PagedHorizontalRow(
-                items: Array(library.recentlyAddedAlbums.prefix(10)),
-                itemWidth: 152,
-                spacing: 14
-            ) { album in
-                Button {
-                    router.push(.album(album.id))
-                } label: {
-                    AlbumCard(album: album, showsAppleMusicBadge: true)
-                        .frame(width: 152, alignment: .leading)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(library.recentlyAddedAlbums.prefix(10)) { album in
+                        Button {
+                            router.push(.album(album.id))
+                        } label: {
+                            AlbumCard(album: album, showsAppleMusicBadge: true)
+                                .frame(width: 152, alignment: .leading)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .contextMenu {
+                            Button {
+                                player.playAll(album.songs)
+                            } label: {
+                                Label("Play Album", systemImage: "play.fill")
+                            }
+                            Button {
+                                player.playAll(album.songs, shuffled: true)
+                            } label: {
+                                Label("Shuffle Album", systemImage: "shuffle")
+                            }
+                            Button {
+                                router.push(.album(album.id))
+                            } label: {
+                                Label("View Album", systemImage: "square.stack")
+                            }
+                        }
+                    }
                 }
-                .buttonStyle(PressableButtonStyle())
-                .contextMenu {
-                    Button {
-                        player.playAll(album.songs)
-                    } label: {
-                        Label("Play Album", systemImage: "play.fill")
-                    }
-                    Button {
-                        player.playAll(album.songs, shuffled: true)
-                    } label: {
-                        Label("Shuffle Album", systemImage: "shuffle")
-                    }
-                    Button {
-                        router.push(.album(album.id))
-                    } label: {
-                        Label("View Album", systemImage: "square.stack")
-                    }
-                }
+                .padding(.horizontal, Theme.horizontalPadding)
             }
         }
     }
@@ -248,26 +249,27 @@ private struct LibraryHomeContent: View {
                 router.push(.playlists)
             }
 
-            PagedHorizontalRow(
-                items: Array(library.playlists.prefix(10)),
-                itemWidth: 164,
-                spacing: 14
-            ) { playlist in
-                Button {
-                    router.push(.playlist(playlist.id))
-                } label: {
-                    MediaCard(
-                        artworkItem: playlist.artworkItem,
-                        title: playlist.title,
-                        subtitle: nil,
-                        showsAppleMusicBadge: !playlist.isCustom,
-                        showsStashBadge: playlist.isCustom,
-                        localID: playlist.id,
-                        localArtworkURL: playlist.artworkFileURL
-                    )
-                    .frame(width: 164, alignment: .leading)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(library.playlists.prefix(10)) { playlist in
+                        Button {
+                            router.push(.playlist(playlist.id))
+                        } label: {
+                            MediaCard(
+                                artworkItem: playlist.artworkItem,
+                                title: playlist.title,
+                                subtitle: nil,
+                                showsAppleMusicBadge: !playlist.isCustom,
+                                showsStashBadge: playlist.isCustom,
+                                localID: playlist.id,
+                                localArtworkURL: playlist.artworkFileURL
+                            )
+                            .frame(width: 164, alignment: .leading)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                    }
                 }
-                .buttonStyle(PressableButtonStyle())
+                .padding(.horizontal, Theme.horizontalPadding)
             }
         }
     }
