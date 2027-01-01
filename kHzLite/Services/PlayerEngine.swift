@@ -1018,8 +1018,17 @@ final class PlayerEngine {
         if let data = song.localArtworkData, let image = UIImage(data: data) {
             return image
         }
-        if let url = song.localArtworkFileURL, let image = UIImage(contentsOfFile: url.path) {
-            return image
+        if let url = song.localArtworkFileURL {
+            if let image = ArtworkLoader.shared.cachedImage(
+                localFileURL: url,
+                id: song.id,
+                pixelSize: 2200
+            ) {
+                return image
+            }
+            if url.isFileURL, let image = UIImage(contentsOfFile: url.path) {
+                return image
+            }
         }
         return nil
     }
