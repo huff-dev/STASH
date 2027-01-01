@@ -404,10 +404,6 @@ private struct SourcesDropdown: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
 
-            Divider()
-                .overlay(Theme.separator)
-                .padding(.horizontal, 14)
-
             HStack(spacing: 12) {
                 Button(action: onOpenStashFolder) {
                     HStack(spacing: 12) {
@@ -511,10 +507,6 @@ private struct SourcesDropdown: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
-
-            Divider()
-                .overlay(Theme.separator)
-                .padding(.horizontal, 14)
 
             HStack(spacing: 12) {
                 Button(action: onOpenJellyfin) {

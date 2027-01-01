@@ -38,9 +38,6 @@ struct RootView: View {
             // Playback deliberately continues while the app is in the background
             // (switching to another app); it only stops when the app exits.
         }
-        .onChange(of: router.selectedTab) { _, _ in
-            router.persistSelectedTab()
-        }
         .onChange(of: isNowPlayingPresented) { _, isPresented in
             Task { @MainActor in
                 if isPresented {

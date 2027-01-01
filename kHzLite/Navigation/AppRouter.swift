@@ -42,7 +42,7 @@ enum AppRoute: Hashable {
 /// Owns tab selection and one navigation stack per tab so each tab keeps its history.
 @Observable
 final class AppRouter {
-    var selectedTab: MainTab = .library
+    var selectedTab: MainTab = .home
     var homePath: [AppRoute] = []
     var libraryPath: [AppRoute] = []
     var searchPath: [AppRoute] = []
@@ -50,21 +50,6 @@ final class AppRouter {
     var searchFocusRequest = 0
 
     @ObservationIgnored private var lastPopDate = Date.distantPast
-    @ObservationIgnored private let defaults: UserDefaults
-    private static let lastTabKey = "khzLite.lastSelectedTab.v1"
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        if let raw = defaults.string(forKey: Self.lastTabKey),
-           let saved = MainTab(rawValue: raw) {
-            self.selectedTab = saved
-        }
-    }
-
-    /// Persists the active tab so Home/Library/Search is restored on next launch.
-    func persistSelectedTab() {
-        defaults.set(selectedTab.rawValue, forKey: Self.lastTabKey)
-    }
 
     /// Always start a fresh launch at the root of every tab (never a previously
     /// pushed screen such as Albums).
