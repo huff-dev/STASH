@@ -594,6 +594,59 @@ final class LibraryStore {
         rebuildDerivedLibrary()
     }
 
+    /// Moves or copies a song shared into Stash (for example via AirDrop or
+    /// “Open in Stash”) into the root Stash folder and refreshes the library.
+    @discardableResult
+    func importExternalAudioFile(from sourceURL: URL) -> Bool {
+        guard sourceURL.isFileURL else { return false }
+        let fileManager = FileManager.default
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+            .first?.standardizedFileURL else { return false }
+
+        let didAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if didAccess {
+                sourceURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let source = sourceURL.standardizedFileURL
+        guard source.deletingLastPathComponent().path != documents.path else {
+            requestFolderRefreshAfterTransfer()
+            return false
+        }
+        let extensionName = source.pathExtension.lowercased()
+        guard Self.folderAudioExtensions.contains(extensionName),
+              (try? source.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else {
+            return false
+        }
+
+        let originalName = source.lastPathComponent
+        let stem = source.deletingPathExtension().lastPathComponent
+        var destination = documents.appendingPathComponent(originalName)
+        var counter = 2
+        while fileManager.fileExists(atPath: destination.path) {
+            let suffix = source.pathExtension.isEmpty ? "" : ".\(source.pathExtension)"
+            destination = documents.appendingPathComponent("\(stem) (\(counter))\(suffix)")
+            counter += 1
+        }
+
+        do {
+            try fileManager.copyItem(at: source, to: destination)
+        } catch {
+            errorMessage = "Couldn't import \(originalName) into Stash."
+            return false
+        }
+
+        let inboxPath = documents.appendingPathComponent("Inbox", isDirectory: true).path + "/"
+        if source.path.hasPrefix(inboxPath) {
+            try? fileManager.removeItem(at: source)
+        }
+
+        requestFolderRefreshAfterTransfer()
+        return true
+    }
+
     // MARK: Custom animated album artwork
 
     static let maxAnimatedArtworkBytes: Int64 = 50 * 1024 * 1024

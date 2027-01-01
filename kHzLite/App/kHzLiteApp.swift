@@ -13,6 +13,10 @@ struct kHzLiteApp: App {
                 .environment(library)
                 .environment(router)
                 .tint(Theme.accent)
+                .onOpenURL { url in
+                    guard url.isFileURL else { return }
+                    library.importExternalAudioFile(from: url)
+                }
         }
     }
 }
