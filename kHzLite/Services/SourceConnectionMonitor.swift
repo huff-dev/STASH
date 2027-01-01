@@ -37,8 +37,7 @@ final class SourceConnectionMonitor {
         let jellyfin = JellyfinSettingsStore.load()
         jellyfinStatus = Self.isConfigured(
             serverURL: jellyfin.serverURL,
-            username: jellyfin.username,
-            password: ""
+            username: jellyfin.username
         ) ? .offline : .unconfigured
     }
 
@@ -73,8 +72,7 @@ final class SourceConnectionMonitor {
         let settings = JellyfinSettingsStore.load()
         guard Self.isConfigured(
             serverURL: settings.serverURL,
-            username: settings.username,
-            password: ""
+            username: settings.username
         ) else {
             jellyfinStatus = .unconfigured
             return
