@@ -151,7 +151,7 @@ enum RemoteMusicService {
                     pathComponents: ["rest", "getCoverArt.view"],
                     queryItems: [
                         URLQueryItem(name: "id", value: coverArt),
-                        URLQueryItem(name: "size", value: "600")
+                        URLQueryItem(name: "size", value: "1600")
                     ] + authItems
                 )
             } else {
@@ -263,8 +263,8 @@ enum RemoteMusicService {
                 base: base,
                 pathComponents: ["Items", artID, "Images", "Primary"],
                 queryItems: [
-                    URLQueryItem(name: "fillWidth", value: "600"),
-                    URLQueryItem(name: "quality", value: "90"),
+                    URLQueryItem(name: "fillWidth", value: "1600"),
+                    URLQueryItem(name: "quality", value: "95"),
                     URLQueryItem(name: "api_key", value: accessToken)
                 ]
             )

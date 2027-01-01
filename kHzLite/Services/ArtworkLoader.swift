@@ -106,7 +106,7 @@ final class ArtworkLoader: @unchecked Sendable {
     }
 
     private func localFileCacheKey(url: URL, id: UInt64, pixelSize: CGFloat) -> NSString {
-        "local-file-\(id)-\(Int(pixelSize.rounded()))-\(url.lastPathComponent)" as NSString
+        "local-file-v2-\(id)-\(Int(pixelSize.rounded()))-\(url.lastPathComponent)" as NSString
     }
 
     private func localDiskFileURL(for key: NSString) -> URL? {
