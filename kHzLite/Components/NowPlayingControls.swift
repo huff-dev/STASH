@@ -383,6 +383,7 @@ final class SystemVolumeController {
             return
         }
 
+        installRetries = 0
         let view = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 100, height: 100))
         view.showsRouteButton = false
         view.showsVolumeSlider = true
@@ -391,6 +392,20 @@ final class SystemVolumeController {
         view.alpha = 0.0001
         window.addSubview(view)
         attach(view)
+    }
+
+    /// Removes the hidden volume view so the system volume HUD returns while
+    /// Now Playing is closed.
+    @MainActor
+    func uninstallHiddenVolumeView() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        sliderObservation = nil
+        pendingValue = nil
+        volumeView?.removeFromSuperview()
+        volumeView = nil
+        slider = nil
+        installRetries = 0
     }
 
     func attach(_ view: MPVolumeView) {

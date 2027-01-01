@@ -24,9 +24,6 @@ struct RootView: View {
             // (e.g. Go to Album) is not wiped out.
             guard !didRunLaunchSetup else { return }
             didRunLaunchSetup = true
-            await MainActor.run {
-                SystemVolumeController.shared.installHiddenVolumeView()
-            }
             router.resetNavigationForLaunch()
             library.start()
         }
@@ -42,6 +39,15 @@ struct RootView: View {
         }
         .onChange(of: router.selectedTab) { _, _ in
             router.persistSelectedTab()
+        }
+        .onChange(of: isNowPlayingPresented) { _, isPresented in
+            Task { @MainActor in
+                if isPresented {
+                    SystemVolumeController.shared.installHiddenVolumeView()
+                } else {
+                    SystemVolumeController.shared.uninstallHiddenVolumeView()
+                }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .stashTransferFolderChanged)) { _ in
             library.requestFolderRefreshAfterTransfer()
