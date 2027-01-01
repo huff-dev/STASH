@@ -379,7 +379,7 @@ private struct SourcesDropdown: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Apple Music")
-                                .font(Theme.font(16, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text("Library")
@@ -398,6 +398,8 @@ private struct SourcesDropdown: View {
                 Toggle("Apple Music", isOn: $appleMusicEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
+                    .scaleEffect(0.82, anchor: .trailing)
+                    .frame(width: 42, alignment: .trailing)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
@@ -418,7 +420,7 @@ private struct SourcesDropdown: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Stash Folder")
-                                .font(Theme.font(16, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text("On My iPhone")
@@ -437,6 +439,8 @@ private struct SourcesDropdown: View {
                 Toggle("Stash Folder", isOn: $folderEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
+                    .scaleEffect(0.82, anchor: .trailing)
+                    .frame(width: 42, alignment: .trailing)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
@@ -471,7 +475,7 @@ private struct SourcesDropdown: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Navidrome")
-                                .font(Theme.font(16, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text(connectionMonitor.navidromeStatus.title)
@@ -501,6 +505,8 @@ private struct SourcesDropdown: View {
                     Toggle("Navidrome", isOn: navidromeEnabled)
                         .labelsHidden()
                         .tint(Color(hex: "58D477"))
+                        .scaleEffect(0.82, anchor: .trailing)
+                        .frame(width: 42, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 14)
@@ -526,7 +532,7 @@ private struct SourcesDropdown: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Jellyfin")
-                                .font(Theme.font(16, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text(connectionMonitor.jellyfinStatus.title)
@@ -556,6 +562,8 @@ private struct SourcesDropdown: View {
                     Toggle("Jellyfin", isOn: jellyfinEnabled)
                         .labelsHidden()
                         .tint(Color(hex: "58D477"))
+                        .scaleEffect(0.82, anchor: .trailing)
+                        .frame(width: 42, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 14)
