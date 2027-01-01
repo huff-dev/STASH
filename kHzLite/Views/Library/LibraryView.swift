@@ -252,6 +252,7 @@ struct LibrarySourcesMenuOverlay: View {
     @Environment(\.openURL) private var openURL
     @Binding var isPresented: Bool
     @State private var showsNavidromeSettings = false
+    @State private var showsJellyfinSettings = false
 
     private var appleMusicSourceEnabled: Binding<Bool> {
         Binding(
@@ -297,6 +298,10 @@ struct LibrarySourcesMenuOverlay: View {
                     onOpenNavidrome: {
                         closeSources()
                         showsNavidromeSettings = true
+                    },
+                    onOpenJellyfin: {
+                        closeSources()
+                        showsJellyfinSettings = true
                     }
                 )
                 .padding(.leading, Theme.horizontalPadding)
@@ -310,6 +315,9 @@ struct LibrarySourcesMenuOverlay: View {
         }
         .sheet(isPresented: $showsNavidromeSettings) {
             NavidromeSettingsSheet()
+        }
+        .sheet(isPresented: $showsJellyfinSettings) {
+            JellyfinSettingsSheet()
         }
     }
 
@@ -354,7 +362,9 @@ private struct SourcesDropdown: View {
     let onOpenAppleMusic: () -> Void
     let onOpenStashFolder: () -> Void
     let onOpenNavidrome: () -> Void
+    let onOpenJellyfin: () -> Void
     @AppStorage("stash.navidromeSourceEnabled.v1") private var navidromeEnabled = false
+    @AppStorage("stash.jellyfinSourceEnabled.v1") private var jellyfinEnabled = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -459,6 +469,44 @@ private struct SourcesDropdown: View {
                 .accessibilityLabel("Navidrome server settings")
 
                 Toggle("Navidrome", isOn: $navidromeEnabled)
+                    .labelsHidden()
+                    .tint(Color(hex: "58D477"))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+
+            Divider()
+                .overlay(Theme.separator)
+                .padding(.horizontal, 14)
+
+            HStack(spacing: 12) {
+                Button(action: onOpenJellyfin) {
+                    HStack(spacing: 12) {
+                        Image("JellyfinIcon")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Jellyfin")
+                                .font(Theme.font(16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(jellyfinEnabled ? "Connected" : "Unconnected")
+                                .font(Theme.font(12, weight: .regular))
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 8)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel("Jellyfin server settings")
+
+                Toggle("Jellyfin", isOn: $jellyfinEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
             }
@@ -658,6 +706,153 @@ private struct NavidromeSettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         NavidromeSettingsStore.save(
+                            serverURL: trimmedServerURL,
+                            username: trimmedUsername,
+                            password: password
+                        )
+                        dismiss()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.background)
+    }
+}
+
+private enum JellyfinSettingsStore {
+    private static let service = "com.khzlite.stash.jellyfin"
+    private static let serverAccount = "serverURL"
+    private static let usernameAccount = "username"
+    private static let passwordAccount = "password"
+
+    static func load() -> (serverURL: String, username: String, password: String) {
+        (
+            serverURL: KeychainStore.string(service: service, account: serverAccount) ?? "",
+            username: KeychainStore.string(service: service, account: usernameAccount) ?? "",
+            password: KeychainStore.string(service: service, account: passwordAccount) ?? ""
+        )
+    }
+
+    static func save(serverURL: String, username: String, password: String) {
+        KeychainStore.setString(serverURL, service: service, account: serverAccount)
+        KeychainStore.setString(username, service: service, account: usernameAccount)
+        KeychainStore.setString(password, service: service, account: passwordAccount)
+    }
+}
+
+private struct JellyfinSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var serverURL: String
+    @State private var username: String
+    @State private var password: String
+
+    init() {
+        let saved = JellyfinSettingsStore.load()
+        _serverURL = State(initialValue: saved.serverURL)
+        _username = State(initialValue: saved.username)
+        _password = State(initialValue: saved.password)
+    }
+
+    private var trimmedServerURL: String {
+        serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedUsername: String {
+        username.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        !trimmedServerURL.isEmpty && !trimmedUsername.isEmpty && !password.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    Image("JellyfinIcon")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                        .accessibilityHidden(true)
+
+                    VStack(spacing: 4) {
+                        Text("Jellyfin")
+                            .font(Theme.font(22, weight: .bold))
+                            .foregroundStyle(.primary)
+                        Text("Enter your server details.")
+                            .font(Theme.font(13, weight: .regular))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Server URL")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            TextField("https://media.example.com", text: $serverURL)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Username")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            TextField("Username", text: $username)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Password")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            SecureField("Password", text: $password)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.horizontalPadding)
+                .padding(.top, 16)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("Jellyfin")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        JellyfinSettingsStore.save(
                             serverURL: trimmedServerURL,
                             username: trimmedUsername,
                             password: password
