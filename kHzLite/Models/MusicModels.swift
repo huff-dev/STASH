@@ -55,40 +55,6 @@ struct AudioCredit: Codable, Hashable, Identifiable {
     var id: String { "\(role)|\(value)" }
 }
 
-enum LibrarySourceFilter: String, CaseIterable, Identifiable {
-    case all
-    case appleMusic
-    case folder
-    case navidrome
-    case jellyfin
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .all: return "All Sources"
-        case .appleMusic: return "Apple Music"
-        case .folder: return "Stash Folder"
-        case .navidrome: return "Navidrome"
-        case .jellyfin: return "Jellyfin"
-        }
-    }
-
-    var source: SongSource? {
-        switch self {
-        case .all: return nil
-        case .appleMusic: return .appleMusic
-        case .folder: return .folder
-        case .navidrome: return .navidrome
-        case .jellyfin: return .jellyfin
-        }
-    }
-
-    func matches(_ source: SongSource) -> Bool {
-        self == .all || self.source == source
-    }
-}
-
 /// A song from either the user's Apple Music / MediaPlayer library or the app folder.
 struct Song: Identifiable, Hashable {
     let source: SongSource

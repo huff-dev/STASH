@@ -9,7 +9,6 @@ struct ArtistsView: View {
 
     @AppStorage("stash.artists.sort.v2") private var storedSort = ArtistSort.recentlyAdded.rawValue
     @State private var searchText = ""
-    @State private var sourceFilter: LibrarySourceFilter = .all
 
     private var sort: ArtistSort {
         get { ArtistSort(rawValue: storedSort) ?? .recentlyAdded }
@@ -48,13 +47,9 @@ struct ArtistsView: View {
     }
 
     private var displayedArtists: [Artist] {
-        let sourceFiltered = library.artists.filter { artist in
-            guard let source = sourceFilter.source else { return true }
-            return artist.songs.contains { $0.source == source }
-        }
         let filtered = trimmedQuery.isEmpty
-            ? sourceFiltered
-            : sourceFiltered.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
+            ? library.artists
+            : library.artists.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
 
         switch sort {
         case .nameAscending:
@@ -106,9 +101,7 @@ struct ArtistsView: View {
                         EmptyStateView(
                             systemName: "magnifyingglass",
                             title: "No Artists Found",
-                            message: trimmedQuery.isEmpty
-                                ? "No artists match the selected source filter."
-                                : "No artists in your library match \u{201C}\(trimmedQuery)\u{201D}."
+                            message: "No artists in your Apple Music library match \u{201C}\(trimmedQuery)\u{201D}."
                         )
                     } else {
                         LazyVStack(spacing: 0) {
@@ -207,28 +200,13 @@ struct ArtistsView: View {
             title: "Artists",
             showsCompactTitle: showsCompactTitle
         ) {
-            HStack(spacing: 10) {
-                Menu {
-                    LibrarySourceFilterMenu(selection: $sourceFilter)
-                } label: {
-                    CircleIconLabel(
-                        systemName: sourceFilter == .all
-                            ? "line.3.horizontal.decrease.circle"
-                            : "line.3.horizontal.decrease.circle.fill",
-                        isActive: sourceFilter != .all
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Filter artists by source")
-
-                Menu {
-                    sortMenu
-                } label: {
-                    CircleIconLabel(systemName: "line.3.horizontal.decrease")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sort artists")
+            Menu {
+                sortMenu
+            } label: {
+                CircleIconLabel(systemName: "line.3.horizontal.decrease")
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sort artists")
         }
         .frame(maxWidth: .infinity)
         .collapsedHeaderBackground(showsCompactTitle)

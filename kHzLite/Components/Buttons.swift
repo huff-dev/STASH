@@ -418,27 +418,6 @@ struct FooterServerIcon: View {
     }
 }
 
-/// Dropdown contents for the library source filter button.
-struct LibrarySourceFilterMenu: View {
-    @Binding var selection: LibrarySourceFilter
-
-    var body: some View {
-        Section("Sources") {
-            ForEach(LibrarySourceFilter.allCases) { option in
-                Button {
-                    selection = option
-                } label: {
-                    if selection == option {
-                        Label(option.title, systemImage: "checkmark")
-                    } else {
-                        Text(option.title)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// Monochrome SF Symbol inside the same rounded border used by footer source icons.
 struct FooterSymbolIcon: View {
     let systemName: String

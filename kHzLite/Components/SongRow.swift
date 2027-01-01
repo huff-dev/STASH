@@ -625,7 +625,7 @@ struct SongRow: View {
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 17, height: 17)
+                        .frame(width: 14, height: 14)
                 }
             }
             .disabled(isDownloadedToStash)
