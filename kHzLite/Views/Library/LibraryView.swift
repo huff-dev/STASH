@@ -765,7 +765,7 @@ private struct JellyfinSettingsSheet: View {
     }
 
     private var canSave: Bool {
-        !trimmedServerURL.isEmpty && !trimmedUsername.isEmpty && !password.isEmpty
+        !trimmedServerURL.isEmpty && !trimmedUsername.isEmpty
     }
 
     var body: some View {
