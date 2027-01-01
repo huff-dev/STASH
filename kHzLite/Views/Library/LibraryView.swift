@@ -251,6 +251,7 @@ struct LibrarySourcesMenuOverlay: View {
     @Environment(LibraryStore.self) private var library
     @Environment(\.openURL) private var openURL
     @Binding var isPresented: Bool
+    @State private var showsNavidromeSettings = false
 
     private var appleMusicSourceEnabled: Binding<Bool> {
         Binding(
@@ -292,6 +293,10 @@ struct LibrarySourcesMenuOverlay: View {
                     onOpenStashFolder: {
                         closeSources()
                         openStashFolder()
+                    },
+                    onOpenNavidrome: {
+                        closeSources()
+                        showsNavidromeSettings = true
                     }
                 )
                 .padding(.leading, Theme.horizontalPadding)
@@ -302,6 +307,9 @@ struct LibrarySourcesMenuOverlay: View {
         }
         .onChange(of: router.selectedTab) { _, _ in
             closeSources()
+        }
+        .sheet(isPresented: $showsNavidromeSettings) {
+            NavidromeSettingsSheet()
         }
     }
 
@@ -345,6 +353,7 @@ private struct SourcesDropdown: View {
     @Binding var folderEnabled: Bool
     let onOpenAppleMusic: () -> Void
     let onOpenStashFolder: () -> Void
+    let onOpenNavidrome: () -> Void
     @AppStorage("stash.navidromeSourceEnabled.v1") private var navidromeEnabled = false
 
     var body: some View {
@@ -423,24 +432,31 @@ private struct SourcesDropdown: View {
                 .padding(.horizontal, 14)
 
             HStack(spacing: 12) {
-                Image("NavidromeIcon")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .accessibilityHidden(true)
+                Button(action: onOpenNavidrome) {
+                    HStack(spacing: 12) {
+                        Image("NavidromeIcon")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Navidrome")
-                        .font(Theme.font(16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(navidromeEnabled ? "Connected" : "Unconnected")
-                        .font(Theme.font(12, weight: .regular))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Navidrome")
+                                .font(Theme.font(16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(navidromeEnabled ? "Connected" : "Unconnected")
+                                .font(Theme.font(12, weight: .regular))
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 8)
+                    }
+                    .contentShape(Rectangle())
                 }
-
-                Spacer(minLength: 8)
+                .buttonStyle(TapOnlyButtonStyle())
+                .accessibilityLabel("Navidrome server settings")
 
                 Toggle("Navidrome", isOn: $navidromeEnabled)
                     .labelsHidden()
@@ -508,5 +524,152 @@ private struct LibraryCategoryRow: View {
         }
         .buttonStyle(TapOnlyButtonStyle())
         .accessibilityLabel(title)
+    }
+}
+
+private enum NavidromeSettingsStore {
+    private static let service = "com.khzlite.stash.navidrome"
+    private static let serverAccount = "serverURL"
+    private static let usernameAccount = "username"
+    private static let passwordAccount = "password"
+
+    static func load() -> (serverURL: String, username: String, password: String) {
+        (
+            serverURL: KeychainStore.string(service: service, account: serverAccount) ?? "",
+            username: KeychainStore.string(service: service, account: usernameAccount) ?? "",
+            password: KeychainStore.string(service: service, account: passwordAccount) ?? ""
+        )
+    }
+
+    static func save(serverURL: String, username: String, password: String) {
+        KeychainStore.setString(serverURL, service: service, account: serverAccount)
+        KeychainStore.setString(username, service: service, account: usernameAccount)
+        KeychainStore.setString(password, service: service, account: passwordAccount)
+    }
+}
+
+private struct NavidromeSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var serverURL: String
+    @State private var username: String
+    @State private var password: String
+
+    init() {
+        let saved = NavidromeSettingsStore.load()
+        _serverURL = State(initialValue: saved.serverURL)
+        _username = State(initialValue: saved.username)
+        _password = State(initialValue: saved.password)
+    }
+
+    private var trimmedServerURL: String {
+        serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedUsername: String {
+        username.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        !trimmedServerURL.isEmpty && !trimmedUsername.isEmpty && !password.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    Image("NavidromeIcon")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                        .accessibilityHidden(true)
+
+                    VStack(spacing: 4) {
+                        Text("Navidrome")
+                            .font(Theme.font(22, weight: .bold))
+                            .foregroundStyle(.primary)
+                        Text("Enter your server details.")
+                            .font(Theme.font(13, weight: .regular))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Server URL")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            TextField("https://music.example.com", text: $serverURL)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Username")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            TextField("Username", text: $username)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Password")
+                                .font(Theme.font(12, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                            SecureField("Password", text: $password)
+                                .font(Theme.font(16, weight: .regular))
+                                .foregroundStyle(.primary)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) {
+                                    Divider().overlay(Theme.separator)
+                                }
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.horizontalPadding)
+                .padding(.top, 16)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("Navidrome")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        NavidromeSettingsStore.save(
+                            serverURL: trimmedServerURL,
+                            username: trimmedUsername,
+                            password: password
+                        )
+                        dismiss()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.background)
     }
 }
