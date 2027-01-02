@@ -255,7 +255,9 @@ struct AlbumDetailView: View {
 
                     VStack(alignment: .trailing, spacing: 8) {
                         if album.isExplicit {
-                            ParentalAdvisoryBadge()
+                            ParentalAdvisoryBadge(
+                                height: album.source == .appleMusic ? 20 : 26
+                            )
                         }
 
                         if album.source == .appleMusic {
