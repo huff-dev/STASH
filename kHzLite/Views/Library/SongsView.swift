@@ -209,8 +209,6 @@ struct SongsView: View {
                     } label: {
                         BarIconLabel(systemName: "ellipsis")
                     }
-                    .disabled(selectedSongIDs.isEmpty)
-                    .opacity(selectedSongIDs.isEmpty ? 0.35 : 1)
                     .buttonStyle(.plain)
                     .accessibilityLabel("Selected song options")
                 } else {
@@ -250,6 +248,27 @@ struct SongsView: View {
 
     @ViewBuilder
     private var selectionMenu: some View {
+        let selectableSongs = displayedSongs.filter { $0.source == .folder }
+        let allSelected = !selectableSongs.isEmpty && selectableSongs.allSatisfy {
+            selectedSongIDs.contains($0.id)
+        }
+        Button {
+            if allSelected {
+                selectedSongIDs.removeAll()
+            } else {
+                selectedSongIDs = Set(selectableSongs.map(\.id))
+            }
+        } label: {
+            Label(
+                allSelected ? "Deselect All" : "Select All",
+                systemImage: allSelected ? "checkmark.circle.fill" : "checkmark.circle"
+            )
+        }
+        .disabled(selectableSongs.isEmpty)
+
+        Divider()
+
+        let hasSelection = !selectedSongIDs.isEmpty
         Menu {
             Button {
                 pendingPlaylistSelection = selectedSongs
@@ -277,6 +296,7 @@ struct SongsView: View {
         } label: {
             Label("Add to Playlist", systemImage: "text.badge.plus")
         }
+        .disabled(!hasSelection)
 
         let allFavorites = !selectedSongs.isEmpty && selectedSongs.allSatisfy { library.isFavorite($0) }
         Button {
@@ -291,6 +311,7 @@ struct SongsView: View {
                 systemImage: allFavorites ? "star.fill" : "star"
             )
         }
+        .disabled(!hasSelection)
 
         Divider()
         Button(role: .destructive) {
@@ -298,6 +319,7 @@ struct SongsView: View {
         } label: {
             Label("Delete", systemImage: "trash")
         }
+        .disabled(!hasSelection)
     }
 
     private func addSelectedSongsToPlaylist(_ playlist: Playlist) {
