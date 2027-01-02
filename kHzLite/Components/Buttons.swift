@@ -69,28 +69,39 @@ struct BarIconButton: View {
     }
 }
 
-/// Selection-mode check control used on album and playlist grids.
-struct SelectionCheckCircle: View {
+/// Minimal outline checkbox used in selection mode across song rows and grids.
+struct SelectionCheckbox: View {
     let isSelected: Bool
+    var isEnabled: Bool = true
+    var size: CGFloat = 20
+    var overArtwork: Bool = false
+
+    private var tint: Color {
+        if overArtwork {
+            return Color.white.opacity(0.86)
+        }
+        if isSelected {
+            return Theme.checkboxBorder
+        }
+        return isEnabled ? Theme.secondaryText.opacity(0.72) : Theme.tertiaryText
+    }
 
     var body: some View {
-        Group {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.15, style: .continuous)
+                .strokeBorder(tint, lineWidth: 1.35)
+                .frame(width: size, height: size)
             if isSelected {
-                ZStack {
-                    Circle()
-                        .strokeBorder(Theme.checkboxBorder, lineWidth: 1.8)
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundStyle(Theme.checkboxBorder)
-                }
-            } else {
-                Image(systemName: "circle")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.5, weight: .bold))
+                    .foregroundStyle(tint)
             }
         }
-        .frame(width: 24, height: 24)
-        .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
+        .frame(width: size, height: size)
+        .shadow(
+            color: overArtwork ? Color.black.opacity(0.55) : .clear,
+            radius: 2, x: 0, y: 1
+        )
     }
 }
 

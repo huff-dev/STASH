@@ -147,8 +147,12 @@ struct PlaylistsView: View {
                                     )
                                     .overlay(alignment: .topLeading) {
                                         if isSelecting {
-                                            SelectionCheckCircle(isSelected: isSelected)
-                                                .padding(8)
+                                            SelectionCheckbox(
+                                                isSelected: isSelected,
+                                                size: 24,
+                                                overArtwork: true
+                                            )
+                                            .padding(8)
                                         }
                                     }
                                     .opacity(isSelecting && !isSelectable ? 0.45 : 1)
