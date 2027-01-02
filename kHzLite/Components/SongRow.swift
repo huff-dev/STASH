@@ -24,12 +24,9 @@ struct ExplicitBadge: View {
     }
 }
 
-/// Animated Parental Advisory label shown on individual album pages.
+/// Static Parental Advisory label shown on individual album pages.
 struct ParentalAdvisoryBadge: View {
-    var height: CGFloat = 40
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isAnimating = false
+    var height: CGFloat = 26
 
     var body: some View {
         Image("ParentalAdvisory")
@@ -42,23 +39,7 @@ struct ParentalAdvisoryBadge: View {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
             }
-            .shadow(
-                color: Color.white.opacity(isAnimating ? 0.22 : 0.08),
-                radius: isAnimating ? 10 : 5
-            )
-            .scaleEffect(isAnimating ? 1.03 : 0.985)
-            .rotation3DEffect(
-                .degrees(isAnimating ? 4 : -4),
-                axis: (x: 0, y: 1, z: 0),
-                perspective: 0.35
-            )
-            .offset(y: isAnimating ? -1.5 : 1.0)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                    isAnimating = true
-                }
-            }
+            .shadow(color: .black.opacity(0.25), radius: 2, x: 0, y: 1)
             .accessibilityLabel("Parental Advisory: Explicit Content")
     }
 }

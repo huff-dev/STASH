@@ -253,7 +253,7 @@ struct AlbumDetailView: View {
 
                     Spacer(minLength: 8)
 
-                    VStack(alignment: .trailing, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         if album.isExplicit {
                             ParentalAdvisoryBadge(
                                 height: album.source == .appleMusic ? 20 : 26
