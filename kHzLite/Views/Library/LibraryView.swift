@@ -403,7 +403,7 @@ private struct SourcesDropdown: View {
                     .frame(width: 42, alignment: .trailing)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 9)
 
             HStack(spacing: 12) {
                 Button(action: onOpenStashFolder) {
@@ -442,7 +442,7 @@ private struct SourcesDropdown: View {
                     .frame(width: 42, alignment: .trailing)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 9)
 
             HStack(spacing: 10) {
                 Rectangle()
@@ -456,7 +456,7 @@ private struct SourcesDropdown: View {
                     .frame(height: 0.5)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
 
             HStack(spacing: 12) {
                 Button(action: onOpenNavidrome) {
@@ -511,7 +511,7 @@ private struct SourcesDropdown: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 9)
 
             HStack(spacing: 12) {
                 Button(action: onOpenJellyfin) {
@@ -566,7 +566,7 @@ private struct SourcesDropdown: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 9)
         }
         .frame(width: 264)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
