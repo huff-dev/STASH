@@ -101,6 +101,7 @@ struct MediaCard: View {
     var localID: UInt64 = 0
     var localArtworkURL: URL? = nil
     var isExplicit: Bool = false
+    var showsParentalAdvisoryOnArtwork: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -124,6 +125,12 @@ struct MediaCard: View {
                             .padding(6)
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if showsParentalAdvisoryOnArtwork, isExplicit {
+                        ParentalAdvisoryBadge(height: 20)
+                            .padding(6)
+                    }
+                }
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
@@ -131,7 +138,7 @@ struct MediaCard: View {
                         .font(Theme.font(16, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if isExplicit {
+                    if isExplicit, !showsParentalAdvisoryOnArtwork {
                         ExplicitBadge()
                     }
                 }
@@ -164,7 +171,8 @@ struct AlbumCard: View {
             localArtworkData: album.artworkData,
             localID: album.id,
             localArtworkURL: album.artworkFileURL,
-            isExplicit: album.isExplicit
+            isExplicit: album.isExplicit,
+            showsParentalAdvisoryOnArtwork: true
         )
     }
 }
