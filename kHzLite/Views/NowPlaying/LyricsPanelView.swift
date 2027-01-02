@@ -158,7 +158,8 @@ private enum LyricsParser {
             return sorted.enumerated().map { index, entry in
                 LyricLine(
                     id: index,
-                    time: max(0, entry.time + offsetMs / 1000.0),
+                    // LRC convention: a positive [offset:] advances lyrics (shows them earlier).
+                    time: max(0, entry.time - offsetMs / 1000.0),
                     text: entry.text
                 )
             }
@@ -181,6 +182,7 @@ private enum LyricsParser {
 private final class LyricClockState {
     var lastTime: TimeInterval?
     var animateNextScroll = true
+    var scrollGeneration = 0
 }
 
 private struct LyricsTimeline {
@@ -377,20 +379,32 @@ private struct SyncedLyricsView: View {
     }
 
     private func scrollToLine(_ line: Int, proxy: ScrollViewProxy, animated: Bool) {
+        clockState.scrollGeneration &+= 1
+        let generation = clockState.scrollGeneration
+
         if animated {
-            withAnimation(.easeInOut(duration: 0.35)) {
+            withAnimation(.easeInOut(duration: 0.32)) {
                 proxy.scrollTo(line, anchor: .center)
             }
-        } else {
+            return
+        }
+
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
             proxy.scrollTo(line, anchor: .center)
-            // LazyVStack estimates offscreen row heights; re-scrolling after layout
-            // settles keeps large seek jumps exactly centered on the current line.
-            DispatchQueue.main.async {
-                proxy.scrollTo(line, anchor: .center)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    proxy.scrollTo(line, anchor: .center)
-                }
-            }
+        }
+
+        // LazyVStack estimates offscreen row heights, so confirm the jump after
+        // layout. Generation guards keep an older retry from overriding a newer
+        // target (which previously left the view 1-2 lines behind after seeking).
+        DispatchQueue.main.async {
+            guard clockState.scrollGeneration == generation else { return }
+            proxy.scrollTo(line, anchor: .center)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            guard clockState.scrollGeneration == generation else { return }
+            proxy.scrollTo(line, anchor: .center)
         }
     }
 
