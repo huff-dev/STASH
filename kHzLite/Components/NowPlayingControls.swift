@@ -64,79 +64,25 @@ struct FullBleedArtworkBackground: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            let artworkHeight = showsLyrics ? height : height * 0.74
 
             ZStack(alignment: .top) {
                 lowerColor
 
-                Group {
-                    if let animatedArtworkURL {
-                        ParallaxArtworkVideo(
-                            url: animatedArtworkURL,
-                            revision: animationRevision,
-                            width: width,
-                            artworkHeight: artworkHeight,
-                            pullProgress: dragState.pullProgress
-                        )
-                    } else if let image {
-                        ParallaxArtworkImage(
-                            image: image,
-                            width: width,
-                            artworkHeight: artworkHeight,
-                            pullProgress: dragState.pullProgress
-                        )
-                    } else {
-                        LinearGradient(
-                            colors: [Color(hex: "3A474B"), Color(hex: "222829")],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(width: width, height: artworkHeight)
-                    }
-                }
-                .frame(width: width, height: artworkHeight, alignment: .top)
-                .saturation(showsLyrics ? 0 : 1)
-                .blur(radius: showsLyrics ? 18 : 0, opaque: true)
-                .animation(.easeInOut(duration: 0.32), value: showsLyrics)
+                artworkLayer(width: width, height: height * 0.74, blurredBackdrop: showsLyrics)
 
-                if showsLyrics {
-                    // Full-screen, colorless Liquid Glass over the blurred artwork.
-                    Rectangle()
-                        .fill(Color.clear)
-                        .frame(width: width, height: height)
-                        .glassEffect(.clear, in: Rectangle())
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-
-                    // Gentle fade only beneath the lyrics so the title/controls stay legible.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: .clear, location: 0.58),
-                            .init(color: lowerColor.opacity(0.30), location: 0.72),
-                            .init(color: lowerColor.opacity(0.56), location: 0.88),
-                            .init(color: lowerColor.opacity(0.72), location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(width: width, height: height)
-                    .allowsHitTesting(false)
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: .clear, location: 0.26),
-                            .init(color: lowerColor.opacity(0.46), location: 0.44),
-                            .init(color: lowerColor.opacity(0.90), location: 0.59),
-                            .init(color: lowerColor.opacity(0.99), location: 0.68),
-                            .init(color: lowerColor, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(width: width, height: height)
-                }
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.26),
+                        .init(color: lowerColor.opacity(0.46), location: 0.44),
+                        .init(color: lowerColor.opacity(0.90), location: 0.59),
+                        .init(color: lowerColor.opacity(0.99), location: 0.68),
+                        .init(color: lowerColor, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(width: width, height: height)
             }
             .frame(width: width, height: height)
             .animation(.easeInOut(duration: 0.32), value: showsLyrics)
@@ -199,6 +145,37 @@ struct FullBleedArtworkBackground: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: image != nil)
+    }
+
+    @ViewBuilder
+    private func artworkLayer(width: CGFloat, height: CGFloat, blurredBackdrop: Bool) -> some View {
+        Group {
+            if let animatedArtworkURL {
+                ParallaxArtworkVideo(
+                    url: animatedArtworkURL,
+                    revision: animationRevision,
+                    width: width,
+                    artworkHeight: height,
+                    pullProgress: dragState.pullProgress
+                )
+            } else if let image {
+                ParallaxArtworkImage(
+                    image: image,
+                    width: width,
+                    artworkHeight: height,
+                    pullProgress: dragState.pullProgress
+                )
+            } else {
+                LinearGradient(
+                    colors: [Color(hex: "3A474B"), Color(hex: "222829")],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(width: width, height: height)
+            }
+        }
+        .frame(width: width, height: height, alignment: .top)
+        .blur(radius: blurredBackdrop ? 22 : 0, opaque: true)
     }
 
     private var fullBleedTaskID: String {
