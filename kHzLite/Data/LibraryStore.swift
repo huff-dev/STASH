@@ -684,6 +684,17 @@ final class LibraryStore {
         }
     }
 
+    func removeSongsFromFavorites(_ songs: [Song]) {
+        var changed = false
+        for song in songs where favoriteSongIDs.contains(song.id) {
+            favoriteSongIDs.remove(song.id)
+            changed = true
+        }
+        if changed {
+            persistFavorites()
+        }
+    }
+
     private func persistFavorites() {
         defaults.set(favoriteSongIDs.map { String($0) }, forKey: Self.favoritesKey)
     }

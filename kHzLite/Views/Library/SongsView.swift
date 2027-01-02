@@ -280,11 +280,17 @@ struct SongsView: View {
 
         let allFavorites = !selectedSongs.isEmpty && selectedSongs.allSatisfy { library.isFavorite($0) }
         Button {
-            addSelectedSongsToFavorites()
+            if allFavorites {
+                removeSelectedSongsFromFavorites()
+            } else {
+                addSelectedSongsToFavorites()
+            }
         } label: {
-            Label("Add to Favorites", systemImage: "star")
+            Label(
+                allFavorites ? "Remove from Favorites" : "Add to Favorites",
+                systemImage: allFavorites ? "star.fill" : "star"
+            )
         }
-        .disabled(allFavorites)
 
         Divider()
         Button(role: .destructive) {
@@ -305,6 +311,13 @@ struct SongsView: View {
         let songs = selectedSongs
         guard !songs.isEmpty else { return }
         library.addSongsToFavorites(songs)
+        exitSelectionMode()
+    }
+
+    private func removeSelectedSongsFromFavorites() {
+        let songs = selectedSongs
+        guard !songs.isEmpty else { return }
+        library.removeSongsFromFavorites(songs)
         exitSelectionMode()
     }
 
