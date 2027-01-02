@@ -773,10 +773,16 @@ final class LibraryStore {
     }
 
     func removeSong(_ song: Song, fromPlaylistID id: MPMediaEntityPersistentID) {
+        removeSongsFromPlaylist([song], playlistID: id)
+    }
+
+    func removeSongsFromPlaylist(_ songs: [Song], playlistID id: MPMediaEntityPersistentID) {
         guard let index = customPlaylistIndex(id: id) else { return }
-        let songID = String(song.id)
-        guard customPlaylistRecords[index].songIDs.contains(songID) else { return }
-        customPlaylistRecords[index].songIDs.removeAll { $0 == songID }
+        let songIDs = Set(songs.map { String($0.id) })
+        guard !songIDs.isEmpty else { return }
+        let originalCount = customPlaylistRecords[index].songIDs.count
+        customPlaylistRecords[index].songIDs.removeAll { songIDs.contains($0) }
+        guard customPlaylistRecords[index].songIDs.count != originalCount else { return }
         persistCustomPlaylists()
         rebuildDerivedLibrary()
     }

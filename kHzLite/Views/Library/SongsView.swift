@@ -168,7 +168,7 @@ struct SongsView: View {
             isPresented: $showsDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button(selectedSongIDs.count == 1 ? "Delete Song" : "Delete Songs", role: .destructive) {
+            Button(selectedSongsForDeletion.count == 1 ? "Delete Song" : "Delete Songs", role: .destructive) {
                 deleteSelectedSongs()
             }
             Button("Cancel", role: .cancel) {}
@@ -248,7 +248,7 @@ struct SongsView: View {
 
     @ViewBuilder
     private var selectionMenu: some View {
-        let selectableSongs = displayedSongs.filter { $0.source == .folder }
+        let selectableSongs = displayedSongs
         let allSelected = !selectableSongs.isEmpty && selectableSongs.allSatisfy {
             selectedSongIDs.contains($0.id)
         }
@@ -319,7 +319,7 @@ struct SongsView: View {
         } label: {
             Label("Delete", systemImage: "trash")
         }
-        .disabled(!hasSelection)
+        .disabled(selectedSongsForDeletion.isEmpty)
     }
 
     private func addSelectedSongsToPlaylist(_ playlist: Playlist) {
@@ -344,7 +344,7 @@ struct SongsView: View {
     }
 
     private var deleteDialogTitle: String {
-        let count = selectedSongIDs.count
+        let count = selectedSongsForDeletion.count
         return "Delete \(count) \(count == 1 ? "Song" : "Songs")?"
     }
 
@@ -443,7 +443,7 @@ struct SongsView: View {
         } label: {
             Label("Shuffle All", systemImage: "shuffle")
         }
-        if displayedSongs.contains(where: { $0.source == .folder }) {
+        if !displayedSongs.isEmpty {
             Divider()
             Button {
                 enterSelectionMode()

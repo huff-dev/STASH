@@ -769,7 +769,7 @@ struct SongList: View {
         LazyVStack(spacing: 0) {
             ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                 let isSelecting = selectionMode != nil
-                let isSelectable = song.source == .folder
+                let isSelectable = true
                 let isSelected = selectionMode?.wrappedValue.contains(song.id) ?? false
                 SongRow(
                     song: song,
