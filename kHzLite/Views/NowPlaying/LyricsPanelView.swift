@@ -313,10 +313,12 @@ private struct SyncedLyricsView: View {
                 }
                 .onAppear {
                     player.refreshPlaybackClock()
-                    updateActiveLine(animated: false)
-                    if let target = activeLineIndex ?? timeline.lines.first?.id {
+                    let target = updateActiveLine(animated: false)
+                        ?? activeLineIndex
+                        ?? timeline.lines.first?.id
+                    if let target {
                         DispatchQueue.main.async {
-                            scrollProxy.scrollTo(target, anchor: .center)
+                            scrollToLine(target, proxy: scrollProxy, animated: false)
                         }
                     }
                 }
@@ -326,18 +328,23 @@ private struct SyncedLyricsView: View {
                 }
                 .onChange(of: activeLineIndex) { _, newValue in
                     guard followPlayback, let newValue else { return }
-                    if clockState.animateNextScroll {
-                        withAnimation(.easeInOut(duration: 0.35)) {
-                            scrollProxy.scrollTo(newValue, anchor: .center)
-                        }
-                    } else {
-                        scrollProxy.scrollTo(newValue, anchor: .center)
-                    }
+                    scrollToLine(newValue, proxy: scrollProxy, animated: clockState.animateNextScroll)
                 }
                 .onChange(of: scrollRequest) { _, _ in
                     guard followPlayback, let target = activeLineIndex ?? timeline.lines.first?.id else { return }
-                    withAnimation(.easeInOut(duration: 0.4)) {
-                        scrollProxy.scrollTo(target, anchor: .center)
+                    scrollToLine(target, proxy: scrollProxy, animated: true)
+                }
+                .onChange(of: player.seekRevision) { _, _ in
+                    resumeTask?.cancel()
+                    resumeTask = nil
+                    hasPendingResume = false
+                    followPlayback = true
+                    clockState.animateNextScroll = false
+                    let target = updateActiveLine(animated: false)
+                        ?? activeLineIndex
+                        ?? timeline.lines.first?.id
+                    if let target {
+                        scrollToLine(target, proxy: scrollProxy, animated: false)
                     }
                 }
                 .onChange(of: player.lyricElapsed) { _, _ in
@@ -369,7 +376,26 @@ private struct SyncedLyricsView: View {
         }
     }
 
-    private func updateActiveLine(animated: Bool) {
+    private func scrollToLine(_ line: Int, proxy: ScrollViewProxy, animated: Bool) {
+        if animated {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                proxy.scrollTo(line, anchor: .center)
+            }
+        } else {
+            proxy.scrollTo(line, anchor: .center)
+            // LazyVStack estimates offscreen row heights; re-scrolling after layout
+            // settles keeps large seek jumps exactly centered on the current line.
+            DispatchQueue.main.async {
+                proxy.scrollTo(line, anchor: .center)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    proxy.scrollTo(line, anchor: .center)
+                }
+            }
+        }
+    }
+
+    @discardableResult
+    private func updateActiveLine(animated: Bool) -> Int? {
         let time = player.lyricElapsed
         let previousTime = clockState.lastTime
         clockState.lastTime = time
@@ -382,7 +408,7 @@ private struct SyncedLyricsView: View {
         }
 
         let nextIndex = timeline.index(at: time, duration: player.duration)
-        guard nextIndex != activeLineIndex else { return }
+        guard nextIndex != activeLineIndex else { return nextIndex }
 
         let isAdjacent: Bool
         if let oldIndex = activeLineIndex, let nextIndex {
@@ -401,6 +427,7 @@ private struct SyncedLyricsView: View {
                 activeLineIndex = nextIndex
             }
         }
+        return nextIndex
     }
 }
 

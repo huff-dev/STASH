@@ -565,7 +565,9 @@ private struct NowPlayingProgressSection: View {
                 onScrub: { fraction in
                     let target = fraction * max(player.duration, 0.01)
                     scrubTime = target
-                    if !isScrubbing {
+                    if isScrubbing {
+                        player.previewSeek(to: target)
+                    } else {
                         player.seek(to: target)
                     }
                 },
@@ -573,6 +575,7 @@ private struct NowPlayingProgressSection: View {
                     if editing {
                         scrubTime = player.currentTime
                         isScrubbing = true
+                        player.previewSeek(to: scrubTime)
                     } else {
                         player.seek(to: scrubTime)
                         isScrubbing = false
@@ -580,6 +583,11 @@ private struct NowPlayingProgressSection: View {
                 }
             )
             .padding(.horizontal, 28)
+            .onDisappear {
+                if isScrubbing {
+                    player.clearSeekPreview()
+                }
+            }
 
             ZStack {
                 HStack {

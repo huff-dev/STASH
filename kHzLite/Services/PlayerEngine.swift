@@ -60,6 +60,7 @@ final class PlayerEngine {
     private(set) var isPlaying: Bool = false
     private(set) var currentTime: TimeInterval = 0
     private(set) var lyricElapsed: TimeInterval = 0
+    private(set) var seekRevision: Int = 0
     private(set) var duration: TimeInterval = 0
     private(set) var isShuffled: Bool = false
     private(set) var repeatMode: RepeatMode = .off
@@ -116,7 +117,26 @@ final class PlayerEngine {
         }
     }
 
+    /// Updates the lyrics clock while the scrubber is being dragged without moving
+    /// audio playback until the drag ends.
+    func previewSeek(to seconds: TimeInterval) {
+        guard currentSong != nil else { return }
+        let upperBound = duration > 0 ? duration : max(0, seconds)
+        let clamped = min(max(seconds, 0), upperBound)
+        seekPreviewTarget = clamped
+        if abs(clamped - lyricElapsed) > 0.001 {
+            lyricElapsed = clamped
+        }
+    }
+
+    func clearSeekPreview() {
+        seekPreviewTarget = nil
+    }
+
     private func resolveLocalLyricTime(_ actual: TimeInterval) -> TimeInterval {
+        if let preview = seekPreviewTarget {
+            return clampedPlaybackTime(preview)
+        }
         let now = Date()
         if let target = localSeekTarget {
             let elapsed = now.timeIntervalSince(localSeekStartedAt)
@@ -125,7 +145,9 @@ final class PlayerEngine {
                 localSeekTarget = nil
                 return clampedPlaybackTime(actual)
             }
-            if elapsed > 2.0 {
+            // Don't let a slow or failed seek keep the lyrics clock pinned to the
+            // requested target for long; adopt the real playback time quickly.
+            if elapsed > 1.0 {
                 localSeekTarget = nil
                 return clampedPlaybackTime(actualValid ? actual : target)
             }
@@ -161,6 +183,7 @@ final class PlayerEngine {
     @ObservationIgnored private var localSeekTarget: TimeInterval?
     @ObservationIgnored private var localSeekStartedAt = Date.distantPast
     @ObservationIgnored private var localSeekToken = 0
+    @ObservationIgnored private var seekPreviewTarget: TimeInterval?
     private var localTimeObserver: Any?
     private var foregroundObserver: NSObjectProtocol?
     private static let lastSongIDKey = "stash.player.lastSongID.v1"
@@ -464,8 +487,10 @@ final class PlayerEngine {
         guard currentSong != nil else { return }
         let upperBound = duration > 0 ? duration : max(0, seconds)
         let clamped = min(max(seconds, 0), upperBound)
+        seekPreviewTarget = nil
         currentTime = clamped
         lyricElapsed = clamped
+        seekRevision &+= 1
         seekSettleUntil = Date().addingTimeInterval(0.5)
         if isCustomQueueActive {
             if currentSong?.usesAVPlayer == true {
@@ -489,17 +514,24 @@ final class PlayerEngine {
         localSeekTarget = seconds
         localSeekStartedAt = Date()
         lyricElapsed = clampedPlaybackTime(seconds)
+        let tolerance = CMTime(seconds: 0.05, preferredTimescale: 600)
         localPlayer.seek(
             to: CMTime(seconds: seconds, preferredTimescale: 600),
-            toleranceBefore: .zero,
-            toleranceAfter: .zero
+            toleranceBefore: tolerance,
+            toleranceAfter: tolerance
         ) { [weak self] finished in
             DispatchQueue.main.async {
-                guard let self, self.localSeekToken == token, finished else { return }
-                let actual = self.localPlayer.currentItem?.currentTime().seconds ?? .nan
-                guard actual.isFinite else { return }
+                guard let self, self.localSeekToken == token else { return }
                 self.localSeekTarget = nil
-                let resolved = self.clampedPlaybackTime(actual)
+                let actual = self.localPlayer.currentItem?.currentTime().seconds ?? .nan
+                let resolved: TimeInterval
+                if finished, actual.isFinite {
+                    resolved = self.clampedPlaybackTime(actual)
+                } else if actual.isFinite {
+                    resolved = self.clampedPlaybackTime(actual)
+                } else {
+                    resolved = self.clampedPlaybackTime(seconds)
+                }
                 self.lyricElapsed = resolved
                 if abs(resolved - self.currentTime) > 0.02 {
                     self.currentTime = resolved
@@ -673,6 +705,7 @@ final class PlayerEngine {
         localSeekToken += 1
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
+        seekPreviewTarget = nil
         lyricElapsed = 0
         errorMessage = nil
         clearPersistedPlaybackState()
@@ -694,6 +727,7 @@ final class PlayerEngine {
         didFinishQueue = false
         appleQueueStarted = false
         seekSettleUntil = .distantPast
+        seekPreviewTarget = nil
         localSeekToken += 1
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
@@ -809,6 +843,7 @@ final class PlayerEngine {
         duration = songDuration
         currentTime = resumePosition
         lyricElapsed = resumePosition
+        seekPreviewTarget = nil
         errorMessage = nil
         staleItemID = nil
         persistPlaybackState(force: true)
