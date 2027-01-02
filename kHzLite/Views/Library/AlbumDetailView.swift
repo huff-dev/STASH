@@ -241,31 +241,33 @@ struct AlbumDetailView: View {
                         Text("•")
                         Text(String(year))
                     }
-                    if album.isExplicit {
-                        Text("•")
-                        ExplicitBadge()
-                    }
                 }
                 .font(Theme.font(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
                 .padding(.top, 3)
 
-                HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 8) {
                     Text("\(album.songs.count) \(album.songs.count == 1 ? "song" : "songs") • \(album.totalDuration.compactDuration)")
                         .font(Theme.font(13, weight: .regular))
                         .foregroundStyle(Theme.secondaryText)
 
                     Spacer(minLength: 8)
 
-                    if album.source == .appleMusic {
-                        AppleMusicBadge()
-                            .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
-                    } else if album.source == .folder {
-                        StashFolderBadge(showsAppIcon: false, height: 26)
-                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
-                    } else {
-                        ServerSourceBadge(source: album.source, height: 26)
-                            .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if album.isExplicit {
+                            ParentalAdvisoryBadge()
+                        }
+
+                        if album.source == .appleMusic {
+                            AppleMusicBadge()
+                                .badgeShine(cornerRadius: 6, highlight: .black.opacity(0.18))
+                        } else if album.source == .folder {
+                            StashFolderBadge(showsAppIcon: false, height: 26)
+                                .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                        } else {
+                            ServerSourceBadge(source: album.source, height: 26)
+                                .badgeShine(cornerRadius: 26 * 0.3, highlight: .white.opacity(0.42))
+                        }
                     }
                 }
                 .padding(.top, 4)

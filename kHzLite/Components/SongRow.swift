@@ -3,10 +3,33 @@ import SwiftUI
 
 // MARK: - Explicit badge
 
-/// Parental Advisory label for explicit tracks.
+/// Original minimal "E" mark used for explicit songs in lists and Now Playing.
 struct ExplicitBadge: View {
     var lightOnDark: Bool = false
-    var height: CGFloat = 16
+
+    private var foreground: Color {
+        lightOnDark ? Color.white.opacity(0.82) : Theme.secondaryText
+    }
+
+    var body: some View {
+        Text("E")
+            .font(Theme.font(9, weight: .heavy))
+            .foregroundStyle(foreground)
+            .frame(width: 15, height: 15)
+            .overlay {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(foreground, lineWidth: 1)
+            }
+            .accessibilityLabel("Explicit")
+    }
+}
+
+/// Animated Parental Advisory label shown on individual album pages.
+struct ParentalAdvisoryBadge: View {
+    var height: CGFloat = 40
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isAnimating = false
 
     var body: some View {
         Image("ParentalAdvisory")
@@ -14,7 +37,29 @@ struct ExplicitBadge: View {
             .interpolation(.high)
             .scaledToFit()
             .frame(height: height)
-            .accessibilityLabel("Explicit")
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+            }
+            .shadow(
+                color: Color.white.opacity(isAnimating ? 0.22 : 0.08),
+                radius: isAnimating ? 10 : 5
+            )
+            .scaleEffect(isAnimating ? 1.03 : 0.985)
+            .rotation3DEffect(
+                .degrees(isAnimating ? 4 : -4),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.35
+            )
+            .offset(y: isAnimating ? -1.5 : 1.0)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    isAnimating = true
+                }
+            }
+            .accessibilityLabel("Parental Advisory: Explicit Content")
     }
 }
 
