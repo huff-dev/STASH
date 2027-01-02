@@ -82,12 +82,10 @@ struct NowPlayingView: View {
                 localID: song.id,
                 localArtworkURL: song.localArtworkFileURL,
                 animatedArtworkURL: library.albumAnimatedArtworkURL(for: song.albumID),
-                animationRevision: library.albumAnimationRevision
+                animationRevision: library.albumAnimationRevision,
+                showsLyrics: showsLyrics
             )
             .id(song.id)
-            .scaleEffect(showsLyrics ? 1.12 : 1)
-            .blur(radius: showsLyrics ? 28 : 0, opaque: true)
-            .animation(.easeInOut(duration: 0.32), value: showsLyrics)
 
             GeometryReader { proxy in
                 VStack(spacing: 0) {
