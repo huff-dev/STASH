@@ -3,23 +3,17 @@ import SwiftUI
 
 // MARK: - Explicit badge
 
-/// Small "E" badge for explicit tracks.
+/// Parental Advisory label for explicit tracks.
 struct ExplicitBadge: View {
     var lightOnDark: Bool = false
-
-    private var foreground: Color {
-        lightOnDark ? Color.white.opacity(0.82) : Theme.secondaryText
-    }
+    var height: CGFloat = 16
 
     var body: some View {
-        Text("E")
-            .font(Theme.font(9, weight: .heavy))
-            .foregroundStyle(foreground)
-            .frame(width: 15, height: 15)
-            .overlay {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(foreground, lineWidth: 1)
-            }
+        Image("ParentalAdvisory")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(height: height)
             .accessibilityLabel("Explicit")
     }
 }

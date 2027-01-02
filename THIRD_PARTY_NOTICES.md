@@ -9,4 +9,7 @@ Stash integrates with third-party self-hosted music services. Their names and lo
 
 The Navidrome and Jellyfin names, logos, and trademarks belong to their respective projects and are used for source identification only. Stash is not affiliated with or endorsed by either project.
 
+- **Parental Advisory label** — https://commons.wikimedia.org/wiki/File:Parental_Advisory_label.svg  
+  Label graphic sourced from Wikimedia Commons (public domain). The Parental Advisory mark is a trademark of the RIAA/BPI and is used only to identify explicit content.
+
 Apple Music is a trademark of Apple Inc. Stash is not affiliated with or endorsed by Apple Inc.
