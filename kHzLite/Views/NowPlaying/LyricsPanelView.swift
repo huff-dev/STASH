@@ -3,118 +3,39 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// Now Playing lyrics panel. Local files show embedded lyrics when present; Apple
-/// Music songs explain that MediaPlayer does not expose lyrics to third-party apps.
-struct LyricsPanelView: View {
-    @Environment(PlayerEngine.self) private var player
+/// Inline lyrics shown above the artwork and title in Now Playing. Local files show
+/// embedded lyrics when present; Apple Music songs explain why lyrics aren't exposed.
+struct NowPlayingLyricsView: View {
+    let song: Song
+
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ZStack {
-            ambientBackground
-
-            if let song = player.currentSong {
-                VStack(spacing: 0) {
-                    songHeader(song)
-
-                    if !song.isAppleMusic, let lyrics = song.localLyrics, !lyrics.isEmpty {
-                        SyncedLyricsView(lyrics: lyrics)
-                            .id(song.id)
-                    } else if song.isAppleMusic {
-                        messageCard(
-                            systemName: "quote.bubble",
-                            title: "Lyrics in Apple Music",
-                            message: "Apple's MediaPlayer library doesn't expose lyrics to third-party apps. Open this song in Apple Music to see full and synced lyrics.",
-                            actionTitle: "Open Apple Music",
-                            actionSystemName: "music.note",
-                            action: openMusicApp
-                        )
-                    } else {
-                        messageCard(
-                            systemName: "quote.bubble",
-                            title: "No Lyrics",
-                            message: "This audio file doesn't include embedded lyrics."
-                        )
-                    }
-                }
+        Group {
+            if !song.isAppleMusic, let lyrics = song.localLyrics, !lyrics.isEmpty {
+                SyncedLyricsView(lyrics: lyrics)
+                    .id(song.id)
+            } else if song.isAppleMusic {
+                message(
+                    systemName: "quote.bubble",
+                    title: "Lyrics in Apple Music",
+                    message: "Apple's MediaPlayer library doesn't expose lyrics to third-party apps. Open this song in Apple Music to see full and synced lyrics.",
+                    actionTitle: "Open Apple Music",
+                    actionSystemName: "music.note",
+                    action: openMusicApp
+                )
             } else {
-                messageCard(
+                message(
                     systemName: "quote.bubble",
                     title: "No Lyrics",
-                    message: "Play a song to see its lyrics information here."
+                    message: "This audio file doesn't include embedded lyrics."
                 )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var ambientBackground: some View {
-        ZStack {
-            Color(hex: "0B0B0E")
-            LinearGradient(
-                colors: [Color(hex: "24242A"), Color(hex: "111114"), Color(hex: "070708")],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            RadialGradient(
-                colors: [Theme.accent.opacity(0.16), .clear],
-                center: .topLeading,
-                startRadius: 12,
-                endRadius: 340
-            )
-            RadialGradient(
-                colors: [Color.white.opacity(0.07), .clear],
-                center: .topTrailing,
-                startRadius: 10,
-                endRadius: 280
-            )
-        }
-        .ignoresSafeArea()
-    }
-
-    private func songHeader(_ song: Song) -> some View {
-        HStack(spacing: 12) {
-            ArtworkView(
-                item: song.mediaItem,
-                cornerRadius: 11,
-                pixelSize: 160,
-                localArtworkData: song.localArtworkData,
-                localID: song.id,
-                localArtworkURL: song.localArtworkFileURL
-            )
-            .frame(width: 52, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .shadow(color: .black.opacity(0.38), radius: 10, x: 0, y: 5)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(song.title)
-                    .font(Theme.font(17, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Text(song.artistName)
-                    .font(Theme.font(13, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-
-            Spacer(minLength: 8)
-
-            Text("LYRICS")
-                .font(.system(size: 9, weight: .heavy))
-                .tracking(1.2)
-                .foregroundStyle(Color.white.opacity(0.42))
-                .padding(.horizontal, 9)
-                .frame(height: 24)
-                .background(Capsule().fill(Color.white.opacity(0.06)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.5))
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
-    }
-
-    private func messageCard(
+    private func message(
         systemName: String,
         title: String,
         message: String,
@@ -122,21 +43,21 @@ struct LyricsPanelView: View {
         actionSystemName: String? = nil,
         action: (() -> Void)? = nil
     ) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Image(systemName: systemName)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .frame(width: 48, height: 48)
-                .background(Circle().fill(Theme.accent.opacity(0.12)))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Theme.accent.opacity(0.14)))
 
             Text(title)
-                .font(Theme.font(21, weight: .bold))
+                .font(Theme.font(19, weight: .bold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
 
             Text(message)
-                .font(Theme.font(14, weight: .regular))
-                .foregroundStyle(Theme.secondaryText)
+                .font(Theme.font(13, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.62))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -144,29 +65,18 @@ struct LyricsPanelView: View {
             if let actionTitle, let action {
                 Button(action: action) {
                     Label(actionTitle, systemImage: actionSystemName ?? "arrow.up.right")
-                        .font(Theme.font(15, weight: .semibold))
-                        .padding(.horizontal, 20)
-                        .frame(height: 42)
+                        .font(Theme.font(14, weight: .semibold))
+                        .padding(.horizontal, 18)
+                        .frame(height: 38)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.capsule)
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.055))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .frame(maxHeight: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func openMusicApp() {

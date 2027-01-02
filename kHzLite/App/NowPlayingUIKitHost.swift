@@ -391,6 +391,13 @@ struct NowPlayingHost: UIViewControllerRepresentable {
             guard location.y >= 0, location.y <= controlsTop else {
                 return false
             }
+            var hitView = window.hitTest(location, with: nil)
+            while let view = hitView {
+                if view is UIScrollView {
+                    return false
+                }
+                hitView = view.superview
+            }
             return abs(velocity.y) >= abs(velocity.x)
         }
 

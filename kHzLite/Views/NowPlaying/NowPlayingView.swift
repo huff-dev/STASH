@@ -4,7 +4,6 @@ import SwiftUI
 
 enum NowPlayingPanel: String, Identifiable {
     case queue
-    case lyrics
 
     var id: String { rawValue }
 }
@@ -20,6 +19,7 @@ struct NowPlayingView: View {
     let onDismiss: () -> Void
 
     @State private var activePanel: NowPlayingPanel?
+    @State private var showsLyrics = false
     @State private var showsNewPlaylistAlert = false
     @State private var newPlaylistName = ""
     @State private var pendingPlaylistSong: Song?
@@ -47,8 +47,6 @@ struct NowPlayingView: View {
                 switch panel {
                 case .queue:
                     QueueView()
-                case .lyrics:
-                    LyricsPanelView()
                 }
             }
             .presentationDetents([.medium, .large])
@@ -96,7 +94,15 @@ struct NowPlayingView: View {
                         grabber
                             .padding(.top, 16)
 
-                        Spacer(minLength: 8)
+                        if showsLyrics {
+                            inlineLyricsOverlay(song: song)
+                                .padding(.horizontal, 14)
+                                .padding(.top, 6)
+                                .padding(.bottom, 10)
+                                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        } else {
+                            Spacer(minLength: 8)
+                        }
 
                         titleRow(song: song)
                             .padding(.leading, 28)
@@ -112,6 +118,31 @@ struct NowPlayingView: View {
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             }
         }
+    }
+
+    private func inlineLyricsOverlay(song: Song) -> some View {
+        NowPlayingLyricsView(song: song)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(Color.black.opacity(0.42))
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.08),
+                                    Color.clear,
+                                    Color.black.opacity(0.16)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     /// Scrubber + transport + volume + utility controls.
@@ -336,16 +367,18 @@ struct NowPlayingView: View {
     private var bottomRow: some View {
         HStack(spacing: 0) {
             Button {
-                activePanel = .lyrics
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    showsLyrics.toggle()
+                }
             } label: {
-                Image(systemName: "quote.bubble")
+                Image(systemName: showsLyrics ? "quote.bubble.fill" : "quote.bubble")
                     .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(showsLyrics ? Color.white : Color.white.opacity(0.78))
                     .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .buttonStyle(TapOnlyButtonStyle())
-            .accessibilityLabel("Lyrics")
+            .accessibilityLabel(showsLyrics ? "Hide Lyrics" : "Show Lyrics")
 
             Spacer(minLength: 0)
 
