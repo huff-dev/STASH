@@ -673,6 +673,17 @@ final class LibraryStore {
         persistFavorites()
     }
 
+    func addSongsToFavorites(_ songs: [Song]) {
+        var changed = false
+        for song in songs where !favoriteSongIDs.contains(song.id) {
+            favoriteSongIDs.insert(song.id)
+            changed = true
+        }
+        if changed {
+            persistFavorites()
+        }
+    }
+
     private func persistFavorites() {
         defaults.set(favoriteSongIDs.map { String($0) }, forKey: Self.favoritesKey)
     }
@@ -733,10 +744,19 @@ final class LibraryStore {
     }
 
     func addSong(_ song: Song, toPlaylistID id: MPMediaEntityPersistentID) {
+        addSongsToPlaylist([song], playlistID: id)
+    }
+
+    func addSongsToPlaylist(_ songs: [Song], playlistID id: MPMediaEntityPersistentID) {
         guard let index = customPlaylistIndex(id: id) else { return }
-        let songID = String(song.id)
-        guard !customPlaylistRecords[index].songIDs.contains(songID) else { return }
-        customPlaylistRecords[index].songIDs.append(songID)
+        var changed = false
+        for song in songs {
+            let songID = String(song.id)
+            guard !customPlaylistRecords[index].songIDs.contains(songID) else { continue }
+            customPlaylistRecords[index].songIDs.append(songID)
+            changed = true
+        }
+        guard changed else { return }
         persistCustomPlaylists()
         rebuildDerivedLibrary()
     }

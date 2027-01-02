@@ -20,6 +20,9 @@ struct SongsView: View {
     @State private var isSelecting = false
     @State private var selectedSongIDs: Set<UInt64> = []
     @State private var showsDeleteConfirmation = false
+    @State private var showsNewPlaylistAlert = false
+    @State private var newPlaylistName = ""
+    @State private var pendingPlaylistSelection: [Song] = []
     private let searchFieldHeight: CGFloat = 42
     private let searchCollapseHeight: CGFloat = 54
 
@@ -172,6 +175,25 @@ struct SongsView: View {
         } message: {
             Text("This permanently deletes the selected audio files from your Stash folder.")
         }
+        .alert("New Playlist", isPresented: $showsNewPlaylistAlert) {
+            TextField("Playlist name", text: $newPlaylistName)
+            Button("Create") {
+                let songs = pendingPlaylistSelection
+                let name = newPlaylistName
+                pendingPlaylistSelection = []
+                newPlaylistName = ""
+                if let id = library.createCustomPlaylist(named: name) {
+                    library.addSongsToPlaylist(songs, playlistID: id)
+                    exitSelectionMode()
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingPlaylistSelection = []
+                newPlaylistName = ""
+            }
+        } message: {
+            Text("Create a Stash playlist with the selected songs.")
+        }
     }
 
     private var header: some View {
@@ -182,19 +204,15 @@ struct SongsView: View {
         ) {
             CapsuleActionBar {
                 if isSelecting {
-                    Button {
-                        showsDeleteConfirmation = true
+                    Menu {
+                        selectionMenu
                     } label: {
-                        Text(selectedSongIDs.isEmpty ? "Delete" : "Delete (\(selectedSongIDs.count))")
-                            .font(Theme.font(15, weight: .semibold))
-                            .foregroundStyle(selectedSongIDs.isEmpty ? Theme.tertiaryText : Color.red)
-                            .padding(.horizontal, 12)
-                            .frame(height: 46)
-                            .contentShape(Rectangle())
+                        BarIconLabel(systemName: "ellipsis")
                     }
                     .disabled(selectedSongIDs.isEmpty)
+                    .opacity(selectedSongIDs.isEmpty ? 0.35 : 1)
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Delete selected songs")
+                    .accessibilityLabel("Selected song options")
                 } else {
                     Menu {
                         sortMenu
@@ -218,8 +236,76 @@ struct SongsView: View {
         .collapsedHeaderBackground(showsCompactTitle)
     }
 
+    private var selectedSongs: [Song] {
+        library.songs.filter { selectedSongIDs.contains($0.id) }
+    }
+
     private var selectedSongsForDeletion: [Song] {
-        library.songs.filter { selectedSongIDs.contains($0.id) && $0.source == .folder }
+        selectedSongs.filter { $0.source == .folder }
+    }
+
+    private var customPlaylists: [Playlist] {
+        library.playlists.filter(\.isCustom)
+    }
+
+    @ViewBuilder
+    private var selectionMenu: some View {
+        Menu {
+            Button {
+                pendingPlaylistSelection = selectedSongs
+                newPlaylistName = ""
+                showsNewPlaylistAlert = true
+            } label: {
+                Label("New Playlist\u{2026}", systemImage: "plus")
+            }
+            Divider()
+            if customPlaylists.isEmpty {
+                Text("No Stash Playlists")
+            } else {
+                ForEach(customPlaylists) { playlist in
+                    let allAdded = selectedSongs.allSatisfy { song in
+                        playlist.songs.contains { $0.id == song.id }
+                    }
+                    Button {
+                        addSelectedSongsToPlaylist(playlist)
+                    } label: {
+                        Label(playlist.title, systemImage: allAdded ? "checkmark" : "music.note.list")
+                    }
+                    .disabled(allAdded)
+                }
+            }
+        } label: {
+            Label("Add to Playlist", systemImage: "text.badge.plus")
+        }
+
+        let allFavorites = !selectedSongs.isEmpty && selectedSongs.allSatisfy { library.isFavorite($0) }
+        Button {
+            addSelectedSongsToFavorites()
+        } label: {
+            Label("Add to Favorites", systemImage: "star")
+        }
+        .disabled(allFavorites)
+
+        Divider()
+        Button(role: .destructive) {
+            showsDeleteConfirmation = true
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
+    }
+
+    private func addSelectedSongsToPlaylist(_ playlist: Playlist) {
+        let songs = selectedSongs
+        guard !songs.isEmpty else { return }
+        library.addSongsToPlaylist(songs, playlistID: playlist.id)
+        exitSelectionMode()
+    }
+
+    private func addSelectedSongsToFavorites() {
+        let songs = selectedSongs
+        guard !songs.isEmpty else { return }
+        library.addSongsToFavorites(songs)
+        exitSelectionMode()
     }
 
     private var deleteDialogTitle: String {
