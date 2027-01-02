@@ -412,19 +412,16 @@ struct SongRow: View {
             if isSelectionMode {
                 Button(action: onToggleSelection) {
                     let boxTint = isSelected
-                        ? Theme.checkboxFill
+                        ? Theme.checkboxBorder
                         : (isSelectable ? Theme.secondaryText.opacity(0.72) : Theme.tertiaryText)
                     ZStack {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isSelected ? boxTint : Color.clear)
-                            .frame(width: 22, height: 22)
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(boxTint, lineWidth: 1.7)
                             .frame(width: 22, height: 22)
                         if isSelected {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(boxTint)
                         }
                     }
                     .frame(width: 26, height: 40)

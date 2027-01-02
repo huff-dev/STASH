@@ -78,12 +78,10 @@ struct SelectionCheckCircle: View {
             if isSelected {
                 ZStack {
                     Circle()
-                        .fill(Theme.checkboxFill)
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.78), lineWidth: 1.2)
+                        .strokeBorder(Theme.checkboxBorder, lineWidth: 1.8)
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .heavy))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Theme.checkboxBorder)
                 }
             } else {
                 Image(systemName: "circle")

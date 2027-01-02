@@ -371,23 +371,25 @@ private struct SourcesDropdown: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onOpenAppleMusic) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         AppleMusicSourceIcon()
 
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Apple Music")
-                                .font(Theme.font(13, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text("Library")
-                                .font(Theme.font(11, weight: .regular))
+                                .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 4)
                     }
                     .contentShape(Rectangle())
                 }
@@ -397,34 +399,36 @@ private struct SourcesDropdown: View {
                 Toggle("Apple Music", isOn: $appleMusicEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
-                    .scaleEffect(0.78, anchor: .trailing)
-                    .frame(width: 38, alignment: .trailing)
+                    .scaleEffect(0.82, anchor: .trailing)
+                    .frame(width: 42, alignment: .trailing)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onOpenStashFolder) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Image("LaunchIcon")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 36, height: 36)
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityHidden(true)
 
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Stash Folder")
-                                .font(Theme.font(13, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text("On My iPhone")
-                                .font(Theme.font(11, weight: .regular))
+                                .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 4)
                     }
                     .contentShape(Rectangle())
                 }
@@ -434,52 +438,54 @@ private struct SourcesDropdown: View {
                 Toggle("Stash Folder", isOn: $folderEnabled)
                     .labelsHidden()
                     .tint(Color(hex: "58D477"))
-                    .scaleEffect(0.78, anchor: .trailing)
-                    .frame(width: 38, alignment: .trailing)
+                    .scaleEffect(0.82, anchor: .trailing)
+                    .frame(width: 42, alignment: .trailing)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
 
             HStack(spacing: 10) {
                 Rectangle()
                     .fill(Theme.separator)
                     .frame(height: 0.5)
                 Text("Servers")
-                    .font(Theme.font(10, weight: .semibold))
+                    .font(Theme.font(11, weight: .semibold))
                     .foregroundStyle(Theme.tertiaryText)
                 Rectangle()
                     .fill(Theme.separator)
                     .frame(height: 0.5)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onOpenNavidrome) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(Color(hex: "FFFFFF"))
                             Image("NavidromeIcon")
                                 .resizable()
                                 .scaledToFit()
-                                .padding(4)
+                                .padding(5)
                         }
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44)
                         .accessibilityHidden(true)
 
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Navidrome")
-                                .font(Theme.font(13, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text("Your music server")
-                                .font(Theme.font(11, weight: .regular))
+                                .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 4)
                     }
                     .contentShape(Rectangle())
                 }
@@ -489,9 +495,9 @@ private struct SourcesDropdown: View {
                 HStack(spacing: 14) {
                     Button(action: onOpenNavidrome) {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.secondaryText)
-                            .frame(width: 24, height: 28)
+                            .frame(width: 26, height: 32)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(TapOnlyButtonStyle())
@@ -500,39 +506,41 @@ private struct SourcesDropdown: View {
                     Toggle("Navidrome", isOn: navidromeEnabled)
                         .labelsHidden()
                         .tint(Color(hex: "58D477"))
-                        .scaleEffect(0.78, anchor: .trailing)
-                        .frame(width: 38, alignment: .trailing)
+                        .scaleEffect(0.82, anchor: .trailing)
+                        .frame(width: 42, alignment: .trailing)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onOpenJellyfin) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(Color(hex: "000B25"))
                             Image("JellyfinIcon")
                                 .resizable()
                                 .scaledToFit()
-                                .padding(5)
+                                .padding(7)
                         }
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44)
                         .accessibilityHidden(true)
 
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Jellyfin")
-                                .font(Theme.font(13, weight: .semibold))
+                                .font(Theme.font(14, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text("Your media server")
-                                .font(Theme.font(11, weight: .regular))
+                                .font(Theme.font(12, weight: .regular))
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 4)
                     }
                     .contentShape(Rectangle())
                 }
@@ -542,9 +550,9 @@ private struct SourcesDropdown: View {
                 HStack(spacing: 14) {
                     Button(action: onOpenJellyfin) {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.secondaryText)
-                            .frame(width: 24, height: 28)
+                            .frame(width: 26, height: 32)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(TapOnlyButtonStyle())
@@ -553,16 +561,16 @@ private struct SourcesDropdown: View {
                     Toggle("Jellyfin", isOn: jellyfinEnabled)
                         .labelsHidden()
                         .tint(Color(hex: "58D477"))
-                        .scaleEffect(0.78, anchor: .trailing)
-                        .frame(width: 38, alignment: .trailing)
+                        .scaleEffect(0.82, anchor: .trailing)
+                        .frame(width: 42, alignment: .trailing)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
         }
-        .frame(width: 252)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .frame(width: 264)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 }
@@ -570,7 +578,7 @@ private struct SourcesDropdown: View {
 private struct AppleMusicSourceIcon: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [Color(hex: "FB5C74"), Color(hex: "FA233B")],
@@ -580,10 +588,10 @@ private struct AppleMusicSourceIcon: View {
                 )
 
             Image(systemName: "music.note")
-                .font(.system(size: 19, weight: .bold))
+                .font(.system(size: 23, weight: .bold))
                 .foregroundStyle(.white)
         }
-        .frame(width: 36, height: 36)
+        .frame(width: 44, height: 44)
         .accessibilityHidden(true)
     }
 }
