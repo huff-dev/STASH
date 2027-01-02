@@ -413,14 +413,14 @@ private struct LyricLineRow: View {
         Text(text)
             .font(Theme.font(22, weight: .semibold))
             .foregroundStyle(
-                Color.white.opacity(isActive ? 1.0 : (isPast ? 0.26 : 0.48))
+                Color.white.opacity(isActive ? 1.0 : (isPast ? 0.34 : 0.56))
             )
             .multilineTextAlignment(.center)
             .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .scaleEffect(isActive ? 1.06 : 1.0)
-            .shadow(color: Color.white.opacity(isActive ? 0.12 : 0), radius: 10)
+            .shadow(color: Color.black.opacity(isActive ? 0.45 : 0.28), radius: 6, x: 0, y: 1)
             .animation(.easeInOut(duration: 0.25), value: isActive)
             .accessibilityAddTraits(isActive ? .isSelected : [])
     }

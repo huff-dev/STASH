@@ -85,6 +85,9 @@ struct NowPlayingView: View {
                 animationRevision: library.albumAnimationRevision
             )
             .id(song.id)
+            .scaleEffect(showsLyrics ? 1.12 : 1)
+            .blur(radius: showsLyrics ? 28 : 0, opaque: true)
+            .animation(.easeInOut(duration: 0.32), value: showsLyrics)
 
             GeometryReader { proxy in
                 VStack(spacing: 0) {
@@ -95,11 +98,10 @@ struct NowPlayingView: View {
                             .padding(.top, 16)
 
                         if showsLyrics {
-                            inlineLyricsOverlay(song: song)
-                                .padding(.horizontal, 14)
-                                .padding(.top, 6)
-                                .padding(.bottom, 10)
-                                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                            NowPlayingLyricsView(song: song)
+                                .padding(.top, 4)
+                                .padding(.bottom, 8)
+                                .transition(.opacity)
                         } else {
                             Spacer(minLength: 8)
                         }
@@ -118,31 +120,6 @@ struct NowPlayingView: View {
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             }
         }
-    }
-
-    private func inlineLyricsOverlay(song: Song) -> some View {
-        NowPlayingLyricsView(song: song)
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(Color.black.opacity(0.42))
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.08),
-                                    Color.clear,
-                                    Color.black.opacity(0.16)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     /// Scrubber + transport + volume + utility controls.
