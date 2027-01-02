@@ -69,6 +69,33 @@ struct BarIconButton: View {
     }
 }
 
+/// Selection-mode check control used on album and playlist grids.
+struct SelectionCheckCircle: View {
+    let isSelected: Bool
+
+    var body: some View {
+        Group {
+            if isSelected {
+                ZStack {
+                    Circle()
+                        .fill(Theme.checkboxFill)
+                    Circle()
+                        .strokeBorder(Color.white.opacity(0.78), lineWidth: 1.2)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .heavy))
+                        .foregroundStyle(Color.white)
+                }
+            } else {
+                Image(systemName: "circle")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Color.white)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
+    }
+}
+
 /// Pill-shaped Liquid Glass container for one or more top-bar icons.
 struct CapsuleActionBar<Content: View>: View {
     private let content: Content

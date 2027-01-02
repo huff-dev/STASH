@@ -147,10 +147,7 @@ struct PlaylistsView: View {
                                     )
                                     .overlay(alignment: .topLeading) {
                                         if isSelecting {
-                                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                                .font(.system(size: 24, weight: .semibold))
-                                                .foregroundStyle(isSelected ? Theme.accent : Color.white)
-                                                .shadow(color: .black.opacity(0.55), radius: 2, x: 0, y: 1)
+                                            SelectionCheckCircle(isSelected: isSelected)
                                                 .padding(8)
                                         }
                                     }

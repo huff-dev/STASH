@@ -46,6 +46,12 @@ enum Theme {
             ? UIColor(white: 0.88, alpha: 1.0)
             : UIColor(white: 0.18, alpha: 1.0)
     })
+    /// Darker fill used for checked selection boxes across the app.
+    static let checkboxFill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 0.30, alpha: 1.0)
+            : UIColor(white: 0.16, alpha: 1.0)
+    })
     static let secondaryText = Color(uiColor: .secondaryLabel)
     static let tertiaryText = Color(uiColor: .tertiaryLabel)
     static let separator = Color(uiColor: .separator)
