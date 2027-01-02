@@ -184,6 +184,7 @@ final class PlayerEngine {
     @ObservationIgnored private var localSeekStartedAt = Date.distantPast
     @ObservationIgnored private var localSeekToken = 0
     @ObservationIgnored private var seekPreviewTarget: TimeInterval?
+    @ObservationIgnored private var localItemStatusObservation: NSKeyValueObservation?
     private var localTimeObserver: Any?
     private var foregroundObserver: NSObjectProtocol?
     private static let lastSongIDKey = "stash.player.lastSongID.v1"
@@ -313,6 +314,7 @@ final class PlayerEngine {
         if let localEndObserver {
             NotificationCenter.default.removeObserver(localEndObserver)
         }
+        localItemStatusObservation?.invalidate()
         removeLocalRemoteCommands()
         player.endGeneratingPlaybackNotifications()
     }
@@ -513,6 +515,7 @@ final class PlayerEngine {
         let token = localSeekToken
         localSeekTarget = seconds
         localSeekStartedAt = Date()
+        seekSettleUntil = Date().addingTimeInterval(0.5)
         lyricElapsed = clampedPlaybackTime(seconds)
         let tolerance = CMTime(seconds: 0.05, preferredTimescale: 600)
         localPlayer.seek(
@@ -705,6 +708,8 @@ final class PlayerEngine {
         localSeekToken += 1
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
+        localItemStatusObservation?.invalidate()
+        localItemStatusObservation = nil
         seekPreviewTarget = nil
         lyricElapsed = 0
         errorMessage = nil
@@ -731,6 +736,8 @@ final class PlayerEngine {
         localSeekToken += 1
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
+        localItemStatusObservation?.invalidate()
+        localItemStatusObservation = nil
         lyricElapsed = clampedPlaybackTime(startTime)
         if songs.contains(where: { $0.usesAVPlayer }) {
             startCustomQueue(songs: songs, startAt: index, autoplay: autoplay, startTime: startTime)
@@ -831,6 +838,8 @@ final class PlayerEngine {
         localSeekToken += 1
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
+        localItemStatusObservation?.invalidate()
+        localItemStatusObservation = nil
 
         let song = songs[index]
         let songDuration = song.duration
@@ -890,26 +899,55 @@ final class PlayerEngine {
             return
         }
 
+        localItemStatusObservation?.invalidate()
+        localItemStatusObservation = nil
         let item = AVPlayerItem(url: url)
         localPlayer.replaceCurrentItem(with: item)
         lyricElapsed = clampedPlaybackTime(resumePosition)
         localSeekTarget = nil
         localSeekStartedAt = .distantPast
-        if resumePosition > 0 {
-            seekLocalPlayer(to: resumePosition)
-        }
         installLocalRemoteCommandsIfNeeded()
         updateLocalNowPlayingInfo(for: song, elapsed: resumePosition, playing: autoplay)
 
-        if autoplay {
-            audioSessionQueue.async { [weak self] in
-                guard let self else { return }
-                self.activateAudioSession()
-                DispatchQueue.main.async {
-                    guard self.playbackCommandToken == token, self.playbackIntent == true else { return }
-                    self.localPlayer.play()
-                    self.updateLocalNowPlayingPlaybackState()
+        guard resumePosition > 0 else {
+            beginLocalPlayback(autoplay: autoplay, token: token)
+            return
+        }
+
+        // Seeking an AVPlayerItem before its asset is ready can fail silently and
+        // leave the lyrics clock at the start of the track. Wait for readiness,
+        // then seek to the restored position before starting playback.
+        localSeekTarget = clampedPlaybackTime(resumePosition)
+        localSeekStartedAt = Date()
+        let preparedSeekToken = localSeekToken
+        localItemStatusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self, weak item] observed, _ in
+            guard let self, let item, observed === item else { return }
+            guard item.status == .readyToPlay || item.status == .failed else { return }
+            DispatchQueue.main.async {
+                guard self.localSeekToken == preparedSeekToken,
+                      self.localPlayer.currentItem === item else { return }
+                self.localItemStatusObservation?.invalidate()
+                self.localItemStatusObservation = nil
+                guard item.status == .readyToPlay else {
+                    self.localSeekTarget = nil
+                    self.beginLocalPlayback(autoplay: autoplay, token: token)
+                    return
                 }
+                self.seekLocalPlayer(to: resumePosition)
+                self.beginLocalPlayback(autoplay: autoplay, token: token)
+            }
+        }
+    }
+
+    private func beginLocalPlayback(autoplay: Bool, token: Int) {
+        guard autoplay else { return }
+        audioSessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.activateAudioSession()
+            DispatchQueue.main.async {
+                guard self.playbackCommandToken == token, self.playbackIntent == true else { return }
+                self.localPlayer.play()
+                self.updateLocalNowPlayingPlaybackState()
             }
         }
     }
@@ -1094,8 +1132,35 @@ final class PlayerEngine {
         let defaults = UserDefaults.standard
         defaults.set(String(song.id), forKey: Self.lastSongIDKey)
         defaults.set(song.source.rawValue, forKey: Self.lastSongSourceKey)
-        let safeTime = currentTime.isFinite ? max(0, currentTime) : 0
+        let safeTime = livePlaybackPosition()
         defaults.set(safeTime, forKey: Self.lastPositionKey)
+    }
+
+    private func livePlaybackPosition() -> TimeInterval {
+        if isCustomQueueActive {
+            if currentSong?.usesAVPlayer == true {
+                if let item = localPlayer.currentItem, item.status == .readyToPlay {
+                    let seconds = item.currentTime().seconds
+                    if seconds.isFinite {
+                        return clampedPlaybackTime(seconds)
+                    }
+                }
+            } else {
+                let seconds = player.currentPlaybackTime
+                if seconds.isFinite,
+                   player.nowPlayingItem?.persistentID == currentSong?.id {
+                    return clampedPlaybackTime(seconds)
+                }
+            }
+        } else {
+            let seconds = player.currentPlaybackTime
+            if seconds.isFinite,
+               Date() >= ignorePlaybackTimeUntil,
+               player.nowPlayingItem?.persistentID == currentSong?.id {
+                return clampedPlaybackTime(seconds)
+            }
+        }
+        return currentTime.isFinite ? max(0, currentTime) : 0
     }
 
     private func clearPersistedPlaybackState() {
