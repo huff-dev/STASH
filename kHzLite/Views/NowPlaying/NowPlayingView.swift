@@ -70,6 +70,9 @@ struct NowPlayingView: View {
         } message: {
             Text("Create a Stash playlist and add this song to it.")
         }
+        .onChange(of: activePanel) { _, panel in
+            LyricTextHitRegistry.shared.isSuspended = panel != nil
+        }
     }
 
     // MARK: Layout

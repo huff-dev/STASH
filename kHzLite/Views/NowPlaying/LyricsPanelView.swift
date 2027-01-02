@@ -3,6 +3,46 @@ import Foundation
 import SwiftUI
 import UIKit
 
+struct LyricTextHitKey: Hashable {
+    let owner: UInt64
+    let line: Int
+}
+
+/// Tracks the on-screen text bounds of visible lyric lines so the Now Playing
+/// overlay can restrict lyric scrolling to the text itself while leaving the
+/// surrounding background free for the swipe-down-to-close gesture.
+final class LyricTextHitRegistry {
+    static let shared = LyricTextHitRegistry()
+
+    private var rects: [LyricTextHitKey: CGRect] = [:]
+    private var isActive = false
+    var isSuspended = false
+
+    private init() {}
+
+    func setActive(_ active: Bool) {
+        isActive = active
+        if !active {
+            rects.removeAll()
+        }
+    }
+
+    func update(_ key: LyricTextHitKey, rect: CGRect) {
+        rects[key] = rect
+    }
+
+    func remove(_ key: LyricTextHitKey) {
+        rects.removeValue(forKey: key)
+    }
+
+    func allowsScroll(at point: CGPoint) -> Bool {
+        guard isActive, !isSuspended else { return true }
+        return rects.values.contains { rect in
+            rect.insetBy(dx: -6, dy: -4).contains(point)
+        }
+    }
+}
+
 /// Inline lyrics shown above the artwork and title in Now Playing. Local files show
 /// embedded lyrics when present; Apple Music songs explain why lyrics aren't exposed.
 struct NowPlayingLyricsView: View {
@@ -13,7 +53,7 @@ struct NowPlayingLyricsView: View {
     var body: some View {
         Group {
             if !song.isAppleMusic, let lyrics = song.localLyrics, !lyrics.isEmpty {
-                SyncedLyricsView(lyrics: lyrics)
+                SyncedLyricsView(lyrics: lyrics, ownerID: song.id)
                     .id(song.id)
             } else if song.isAppleMusic {
                 message(
@@ -33,6 +73,12 @@ struct NowPlayingLyricsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            LyricTextHitRegistry.shared.setActive(true)
+        }
+        .onDisappear {
+            LyricTextHitRegistry.shared.setActive(false)
+        }
     }
 
     private func message(
@@ -248,6 +294,7 @@ private struct SyncedLyricsView: View {
     @Environment(PlayerEngine.self) private var player
 
     let timeline: LyricsTimeline
+    let ownerID: UInt64
 
     @State private var activeLineIndex: Int?
     @State private var clockState = LyricClockState()
@@ -258,8 +305,9 @@ private struct SyncedLyricsView: View {
 
     private static let autoResumeDelay: UInt64 = 2_500_000_000
 
-    init(lyrics: String) {
+    init(lyrics: String, ownerID: UInt64) {
         self.timeline = LyricsTimeline(lyrics: lyrics)
+        self.ownerID = ownerID
     }
 
     var body: some View {
@@ -272,6 +320,7 @@ private struct SyncedLyricsView: View {
                     LazyVStack(spacing: 18) {
                         ForEach(timeline.lines) { line in
                             LyricLineRow(
+                                hitKey: LyricTextHitKey(owner: ownerID, line: line.id),
                                 text: line.text,
                                 isActive: current == line.id,
                                 isPast: (current ?? -1) > line.id
@@ -446,6 +495,7 @@ private struct SyncedLyricsView: View {
 }
 
 private struct LyricLineRow: View {
+    let hitKey: LyricTextHitKey
     let text: String
     let isActive: Bool
     let isPast: Bool
@@ -459,10 +509,18 @@ private struct LyricLineRow: View {
             .multilineTextAlignment(.center)
             .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { rect in
+                LyricTextHitRegistry.shared.update(hitKey, rect: rect)
+            }
             .frame(maxWidth: .infinity)
             .scaleEffect(isActive ? 1.06 : 1.0)
             .shadow(color: Color.black.opacity(isActive ? 0.45 : 0.28), radius: 6, x: 0, y: 1)
             .animation(.easeInOut(duration: 0.25), value: isActive)
             .accessibilityAddTraits(isActive ? .isSelected : [])
+            .onDisappear {
+                LyricTextHitRegistry.shared.remove(hitKey)
+            }
     }
 }

@@ -22,6 +22,38 @@ final class NowPlayingDragState: ObservableObject {
     private init() {}
 }
 
+/// Lets blank areas of the lyrics overlay pass touches to the overlay window so the
+/// swipe-down-to-close gesture still works, while real lyric text remains scrollable.
+final class NowPlayingOverlayWindow: UIWindow {
+    override init(windowScene: UIWindowScene) {
+        super.init(windowScene: windowScene)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard let hit else { return nil }
+
+        var ancestor: UIView? = hit
+        var insideScrollView = false
+        while let view = ancestor {
+            if view is UIScrollView {
+                insideScrollView = true
+                break
+            }
+            ancestor = view.superview
+        }
+
+        guard insideScrollView, !LyricTextHitRegistry.shared.allowsScroll(at: point) else {
+            return hit
+        }
+        return rootViewController?.view ?? hit
+    }
+}
+
 /// Invisible anchor marking the floating Now Playing bar as the zoom-transition source.
 struct MiniPlayerZoomSource: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
@@ -189,7 +221,7 @@ struct NowPlayingHost: UIViewControllerRepresentable {
                 controller = created
             }
 
-            let overlay = UIWindow(windowScene: scene)
+            let overlay = NowPlayingOverlayWindow(windowScene: scene)
             overlay.frame = window.frame
             overlay.windowLevel = window.windowLevel + 1
             overlay.backgroundColor = .clear
